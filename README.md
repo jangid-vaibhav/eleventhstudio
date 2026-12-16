@@ -1,13 +1,13 @@
-# Folio, by Eleventh Studio
+# Bahi, by Eleventh Studio
 
-**Folio** is simple billing for design studios, made by **Eleventh Studio** (architecture & interior design). It replaces Tally for our needs:
+**Bahi** (from *bahi-khata*, the traditional Indian account book) is simple billing for design studios, made by **Eleventh Studio** (architecture & interior design). It replaces Tally for our needs:
 proforma and GST tax invoices, payments, who-owes-what, GST report for the CA, and a searchable place for all our old records.
 
 Each business that signs in answers three short setup questions (name, GST, invoice numbering) and then sees only its own details and data.
 The app's name lives in one place: `src/lib/brand.js` (plus the `<title>` in `index.html` and `public/manifest.webmanifest`).
 
 - Runs in the browser (phone or computer) and works **offline**: after one visit the app opens without internet (with your PIN), and changes are saved to Drive when you're back online.
-- Data lives in **your own Google Drive**, in a folder called **Folio** (a folder from an earlier version, *11 Studio Billing*, is renamed automatically).
+- Data lives in **your own Google Drive**, in a folder called **Bahi** (a folder from an earlier version, *Folio* or *11 Studio Billing*, is renamed automatically).
 - Light and dark themes (sun/moon button at the top), or follow the device.
 - The website is hosted free on **GitHub Pages**. The repository holds **only code, never business data**.
 
@@ -17,10 +17,10 @@ The app's name lives in one place: `src/lib/brand.js` (plus the `<title>` in `in
 
 | What | Where |
 |---|---|
-| Clients, projects, bills, payments, old-record notes, settings | `Folio/data.json` in your Google Drive |
-| Invoice PDFs | `Folio/Invoices/<year>/<month>/` |
-| Uploaded originals (old invoices, handover papers…) | `Folio/Imports/` |
-| Weekly safety copies | `Folio/Backups/` |
+| Clients, projects, bills, payments, old-record notes, settings | `Bahi/data.json` in your Google Drive |
+| Invoice PDFs | `Bahi/Invoices/<year>/<month>/` |
+| Uploaded originals (old invoices, handover papers…) | `Bahi/Imports/` |
+| Weekly safety copies | `Bahi/Backups/` |
 | Working copy for offline use | The browser on each device (IndexedDB) |
 
 **Why Google Drive and not GitHub?** A GitHub Pages site must come from a *public* repository on the free plan, so client names, GSTINs and amounts must never go there. Writing to GitHub from a browser would also need a secret token stored in the browser. Google Drive is private to you, free up to 15 GB, and simple to back up.
@@ -37,7 +37,7 @@ The link can be public. The data is still private:
 3. Even without that list, another Google account would see only its *own* empty Drive, never yours.
 4. Optional **PIN** (Settings → Lock) to open the app on your own device when offline.
 
-**Letting other businesses use Folio:** each Google account gets its own folder in its own Drive, so businesses never see each other's data.
+**Letting other businesses use Bahi:** each Google account gets its own folder in its own Drive, so businesses never see each other's data.
 To open the app to people outside the list, delete the `ALLOWED_EMAILS` secret and re-run the deploy, and in Google Cloud click **Publish app**
 (otherwise only the *Test users* listed there can sign in).
 
@@ -47,10 +47,10 @@ To open the app to people outside the list, delete the `ALLOWED_EMAILS` secret a
 
 ### 1. Google Cloud: get an OAuth Client ID
 
-1. Go to <https://console.cloud.google.com/> and create a project, e.g. **Folio**.
+1. Go to <https://console.cloud.google.com/> and create a project, e.g. **Bahi**.
 2. **APIs & Services → Library**: search for **Google Drive API** and click **Enable**.
 3. **APIs & Services → OAuth consent screen** (also called *Google Auth Platform → Branding / Audience*):
-   - User type: **External**. App name: *Folio*. Add your email as support and developer contact.
+   - User type: **External**. App name: *Bahi*. Add your email as support and developer contact.
    - **Data access / Scopes**: add `.../auth/drive.file` (*See, edit, create and delete only the specific Google Drive files you use with this app*).
    - **Audience → Test users**: add your own Gmail address (and anyone else allowed). In *Testing* mode only test users can sign in. That is fine for a private tool, but Google asks testers to sign in again every 7 days. To avoid that, click **Publish app**. `drive.file` is a non-sensitive scope, so no Google review is needed.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**
@@ -96,7 +96,7 @@ To open the app to people outside the list, delete the `ALLOWED_EMAILS` secret a
 
 ### Moving old data in
 
-- **Import old bills**: drop PDFs, photos or an Excel/CSV register. The app reads client, date, invoice number, amounts and GSTIN. **You check every row** before saving. Original numbers are kept, and the originals are saved under *Old records* and in `Drive/Folio/Imports`.
+- **Import old bills**: drop PDFs, photos or an Excel/CSV register. The app reads client, date, invoice number, amounts and GSTIN. **You check every row** before saving. Original numbers are kept, and the originals are saved under *Old records* and in `Drive/Bahi/Imports`.
 - **Old records**: for everything else (old invoice notebooks, project completion and handover papers, agreements, notes). Drop a whole folder's files in. Each file becomes a searchable record. Photos and scanned PDFs are read with OCR (text recognition). Word `.docx`, Excel and text files are read too.
 - Files on SharePoint/OneDrive: open the folder → **Download** (it comes as a zip) → unzip → drag the files into *Old records* or *Import old bills*.
 - Old `.xls` files: open in Excel and *Save As* `.xlsx` first.

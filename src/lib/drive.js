@@ -4,9 +4,9 @@
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-export const ROOT_FOLDER = 'Folio';
+export const ROOT_FOLDER = 'Bahi';
 // Earlier names of the folder: an existing one is renamed and kept, so no data is left behind
-const OLD_ROOT_FOLDERS = ['11 Studio Billing'];
+const OLD_ROOT_FOLDERS = ['Folio', '11 Studio Billing'];
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const TOKEN_KEY = 'sb.gtoken';
 const HINT_KEY = 'sb.gemail';
