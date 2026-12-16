@@ -5,7 +5,7 @@ import * as local from './localdb.js';
 import * as drive from './drive.js';
 import { fyStartYear, fyLabel, monthName } from './fy.js';
 import { invoiceDoc, pdfFileName } from './pdfDocs.js';
-import { pdfBlob, withBrandLogo } from './browserPdf.js';
+import { pdfBlob } from './browserPdf.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -14,7 +14,9 @@ const DATA_FILE = 'data.json';
 
 export function StoreProvider({ children }) {
   const [data, setData] = useState(null);
-  const [sync, setSync] = useState({ state: 'idle', message: '', lastSync: null, signedIn: drive.hasToken(), email: drive.signedInEmail(), pending: 0 });
+  const [sync, setSync] = useState({ state: 'idle', message: '', lastSync: null, signedIn: drive.hasToken(), email: drive.signedInEmail(), pending: 0,
+    // true once Drive has been checked (or there is nothing to check), so a new device doesn't ask for setup too early
+    checked: !drive.hasToken() });
   const dataRef = useRef(null);
   const metaRef = useRef({});
   const editCount = useRef(0);
@@ -60,7 +62,7 @@ export function StoreProvider({ children }) {
         if (job.kind === 'invoicePdf') {
           const inv = byId(d.invoices, job.invoiceId);
           if (inv) {
-            const blob = await pdfBlob(invoiceDoc(inv, await withBrandLogo(d)));
+            const blob = await pdfBlob(invoiceDoc(inv, d));
             const name = pdfFileName(inv, d);
             let res;
             if (inv.pdfFileId) {
@@ -108,8 +110,8 @@ export function StoreProvider({ children }) {
   // ---- sync with Google Drive ----
   const syncNow = useCallback(async () => {
     if (syncing.current || !dataRef.current) return;
-    if (!drive.hasToken()) { setSync((s) => ({ ...s, signedIn: false })); return; }
-    if (!navigator.onLine) { setSync((s) => ({ ...s, state: 'offline', message: 'Offline – changes are saved on this device' })); return; }
+    if (!drive.hasToken()) { setSync((s) => ({ ...s, signedIn: false, checked: true })); return; }
+    if (!navigator.onLine) { setSync((s) => ({ ...s, state: 'offline', message: 'Offline – changes are saved on this device', checked: true })); return; }
     syncing.current = true;
     setSync((s) => ({ ...s, state: 'syncing', message: 'Saving to Google Drive…', signedIn: true }));
     try {
@@ -163,6 +165,7 @@ export function StoreProvider({ children }) {
       }
     } finally {
       syncing.current = false;
+      setSync((s) => (s.checked ? s : { ...s, checked: true }));
       if (metaRef.current.dirty && editCount.current) schedule(3000);
     }
   }, [persist, runOutbox, saveMeta]); // eslint-disable-line react-hooks/exhaustive-deps

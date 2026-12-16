@@ -10,6 +10,7 @@ import { Button } from './ui/button.jsx';
 import { Input, Textarea, NativeSelect } from './ui/input.jsx';
 import { Badge } from './ui/badge.jsx';
 import { Dialog, DialogContent } from './ui/dialog.jsx';
+import { APP_NAME } from '../lib/brand.js';
 import { Tabs as RTabs, TabsList, TabsTrigger } from './ui/tabs.jsx';
 
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, CardAction } from './ui/card.jsx';
@@ -17,7 +18,7 @@ export { Button, Badge };
 
 export function Page({ title, description, back, actions, children, wide = false }) {
   const nav = useNavigate();
-  useEffect(() => { document.title = title ? `${title} – 11 Studio Billing` : '11 Studio Billing'; }, [title]);
+  useEffect(() => { document.title = title ? `${title} – ${APP_NAME}` : APP_NAME; }, [title]);
   return (
     <main className={cn('mx-auto w-full px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pt-9', wide ? 'max-w-6xl' : 'max-w-4xl')}>
       {back && (

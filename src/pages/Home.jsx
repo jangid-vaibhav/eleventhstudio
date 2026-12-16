@@ -7,15 +7,15 @@ import { formatINR } from '../lib/money.js';
 import { Page, Btn, Row, List, Amount, Empty, Section, Notice, Badge } from '../components/ui.jsx';
 import PaymentForm from './PaymentForm.jsx';
 
-/** The studio ring: how much of this year's billing has come in. */
+/** The ring: how much of this year's billing has come in. */
 function CollectedRing({ received, billed }) {
   const pct = billed > 0 ? Math.min(1, received / billed) : 0;
   const r = 52, c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 120 120" className="size-32 shrink-0 sm:size-36" role="img" aria-label={`${Math.round(pct * 100)}% of this year's bills collected`}>
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="9" />
-      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--brand)" strokeWidth="9" strokeLinecap="round"
-        strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 60 60)" style={{ transition: 'stroke-dasharray .6s ease' }} />
+      {pct > 0 && <circle cx="60" cy="60" r={r} fill="none" stroke="var(--brand)" strokeWidth="9" strokeLinecap="round"
+        strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 60 60)" style={{ transition: 'stroke-dasharray .6s ease' }} />}
       <text x="60" y="58" textAnchor="middle" className="num" style={{ font: '600 24px var(--font-sans)', fill: 'var(--foreground)' }}>{Math.round(pct * 100)}%</text>
       <text x="60" y="78" textAnchor="middle" style={{ font: '500 10.5px var(--font-sans)', fill: 'var(--muted-foreground)' }}>collected</text>
     </svg>
@@ -30,7 +30,7 @@ export default function Home() {
   const setupNeeded = !b.address || !b.stateCode;
 
   return (
-    <Page title={b.name || '11 Studio'} description={`Financial year ${fyLabel(db.fy)}`}
+    <Page title={b.name || 'Your business'} description={`Financial year ${fyLabel(db.fy)}`}
       actions={<div className="hidden gap-2 sm:flex">
         <Btn kind="secondary" icon={IndianRupee} onClick={() => setPay(true)}>Payment received</Btn>
         <Btn kind="primary" icon={FilePlus2} to="/bills/new">New bill</Btn>

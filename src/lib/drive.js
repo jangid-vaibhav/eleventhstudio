@@ -4,7 +4,9 @@
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-export const ROOT_FOLDER = '11 Studio Billing';
+export const ROOT_FOLDER = 'Folio';
+// Earlier names of the folder: an existing one is renamed and kept, so no data is left behind
+const OLD_ROOT_FOLDERS = ['11 Studio Billing'];
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const TOKEN_KEY = 'sb.gtoken';
 const HINT_KEY = 'sb.gemail';
@@ -130,7 +132,7 @@ async function createFolder(name, parentId) {
   });
 }
 
-/** Folder id for a path like ["Invoices", "2025", "11-Nov"] inside "11 Studio Billing". Cached per browser. */
+/** Folder id for a path like ["Invoices", "2025", "11-Nov"] inside the app folder. Cached per browser. */
 export async function folderFor(path = []) {
   const cache = JSON.parse(localStorage.getItem(FOLDERS_KEY) || '{}');
   const full = [ROOT_FOLDER, ...path];
@@ -138,7 +140,16 @@ export async function folderFor(path = []) {
   for (let i = 0; i < full.length; i++) {
     const key = full.slice(0, i + 1).join('/');
     if (cache[key]) { parent = cache[key]; continue; }
-    const found = await findFile(full[i], parent, FOLDER_MIME);
+    let found = await findFile(full[i], parent, FOLDER_MIME);
+    if (!found && i === 0) {
+      for (const old of OLD_ROOT_FOLDERS) {
+        found = await findFile(old, null, FOLDER_MIME);
+        if (found) {
+          await api(`/files/${found.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ROOT_FOLDER }) });
+          break;
+        }
+      }
+    }
     parent = found ? found.id : (await createFolder(full[i], parent)).id;
     cache[key] = parent;
     localStorage.setItem(FOLDERS_KEY, JSON.stringify(cache));

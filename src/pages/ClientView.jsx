@@ -8,7 +8,7 @@ import { formatINR } from '../lib/money.js';
 import { stateName } from '../lib/gst.js';
 import { clientStatement } from '../lib/reports.js';
 import { statementDoc } from '../lib/pdfDocs.js';
-import { pdfBlob, downloadBlob, withBrandLogo } from '../lib/browserPdf.js';
+import { pdfBlob, downloadBlob } from '../lib/browserPdf.js';
 import { Page, Btn, Row, List, Amount, Status, Stat, Empty, Text, Sheet, Section, Grid, toast } from '../components/ui.jsx';
 import { ClientForm, ProjectForm } from './ClientForm.jsx';
 import PaymentForm from './PaymentForm.jsx';
@@ -22,7 +22,7 @@ export function StatementButton({ client, big }) {
   async function make() {
     try {
       const st = clientStatement(data, client.id, from || undefined, to || undefined);
-      const blob = await pdfBlob(statementDoc(await withBrandLogo(data), client, st, { from, to }));
+      const blob = await pdfBlob(statementDoc(data, client, st, { from, to }));
       downloadBlob(blob, `Statement ${client.name} ${to}.pdf`);
       setOpen(false);
     } catch (e) { toast(e.message, true); }

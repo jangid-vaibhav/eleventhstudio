@@ -24,6 +24,9 @@ import RecordView from './pages/RecordView.jsx';
 import Settings from './pages/Settings.jsx';
 import Search from './pages/Search.jsx';
 import More from './pages/More.jsx';
+import Onboarding from './pages/Onboarding.jsx';
+import { Logo, ThemeToggle, useTheme } from './components/brand.jsx';
+import { APP_NAME, MAKER } from './lib/brand.js';
 
 export const NAV = [
   ['/', 'Home', House],
@@ -36,10 +39,6 @@ export const NAV = [
   ['/settings', 'Settings', SettingsIcon],
 ];
 const MOBILE_NAV = [['/', 'Home', House], ['/bills', 'Bills', ReceiptText], ['/clients', 'Clients', Users], ['/records', 'Records', Archive], ['/more', 'More', Ellipsis]];
-
-function Logo({ className }) {
-  return <img src="logo.png" alt="" className={cn('size-8 shrink-0', className)} width="32" height="32" />;
-}
 
 function SyncStatus({ compact = false }) {
   const { sync } = useStore();
@@ -58,7 +57,7 @@ function SyncStatus({ compact = false }) {
   );
 }
 
-function Shell() {
+function Shell({ theme, setTheme }) {
   const [q, setQ] = useState('');
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -70,7 +69,7 @@ function Shell() {
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-background lg:flex">
         <Link to="/" className="flex items-center gap-3 px-5 pb-6 pt-6">
           <Logo className="size-9" />
-          <span className="leading-tight"><span className="block font-semibold tracking-tight">11 Studio</span><span className="block text-xs text-muted-foreground">Billing</span></span>
+          <span className="leading-tight"><span className="block text-[17px] font-semibold tracking-tight">{APP_NAME}</span><span className="block text-xs text-muted-foreground">by {MAKER}</span></span>
         </Link>
         <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label="Main">
           {NAV.map(([to, label, Icon]) => (
@@ -87,9 +86,9 @@ function Shell() {
       <div className="flex min-w-0 flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 lg:px-10">
-          <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label="11 Studio Billing – home">
+          <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label={`${APP_NAME} – home`}>
             <Logo />
-            <span className="font-semibold tracking-tight">11 Studio</span>
+            <span className="font-semibold tracking-tight">{APP_NAME}</span>
           </Link>
           <form onSubmit={doSearch} role="search" className="ml-auto hidden w-full max-w-md sm:block">
             <div className="relative">
@@ -100,6 +99,7 @@ function Shell() {
           </form>
           <Link to="/search" aria-label="Search" className="ml-auto flex size-10 items-center justify-center rounded-md hover:bg-accent sm:hidden"><SearchIcon className="size-5" /></Link>
           <div className="lg:hidden"><SyncStatus compact /></div>
+          <ThemeToggle theme={theme} onChange={setTheme} className="sm:ml-1" />
         </header>
 
         <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -138,9 +138,19 @@ function Shell() {
           </NavLink>
         ))}
       </nav>
-      <Toaster position="top-center" richColors closeButton toastOptions={{ className: 'font-sans' }} />
     </div>
   );
+}
+
+/** First sign-in on a business with no details yet → a short setup, then the app. */
+function Gate() {
+  const { data, sync } = useStore();
+  const [theme, setTheme] = useTheme();
+  let body;
+  if (data.business.onboarded) body = <HashRouter><Shell theme={theme} setTheme={setTheme} /></HashRouter>;
+  else if (!sync.checked) body = <div className="boot">Getting your data from Google Drive…</div>;
+  else body = <Onboarding />;
+  return <>{body}<Toaster position="top-center" richColors closeButton theme={theme} toastOptions={{ className: 'font-sans' }} /></>;
 }
 
 export default function App() {
@@ -148,9 +158,7 @@ export default function App() {
   if (!unlocked) return <LockScreen onUnlock={() => setUnlocked(true)} />;
   return (
     <StoreProvider>
-      <HashRouter>
-        <Shell />
-      </HashRouter>
+      <Gate />
     </StoreProvider>
   );
 }

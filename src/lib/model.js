@@ -27,8 +27,8 @@ export const RECORD_KINDS = [
 
 export function defaultBusiness() {
   return {
-    name: '11 Studio',
-    tagline: 'Architecture & Interior Design',
+    name: '',
+    tagline: '',
     address: '',
     stateCode: '',
     gstin: '',
@@ -36,10 +36,10 @@ export function defaultBusiness() {
     email: '',
     phone: '',
     website: '',
-    gstRegisteredFrom: '2025-10-01',
+    gstRegisteredFrom: '',
     defaultSac: '998391',
     defaultGstRate: 18,
-    invoicePrefix: '11S',
+    invoicePrefix: 'INV',
     proformaPrefix: 'PI',
     roundToRupee: true,
     showUpiQr: true,
@@ -91,7 +91,7 @@ export const BILL_TYPES = {
 /** Which kind of bill is normal on a given date (before/after GST registration). */
 export function defaultBillTypeFor(dateStr, business) {
   const from = business?.gstRegisteredFrom;
-  if (business?.gstin && from && dateStr >= from) return 'tax';
+  if (business?.gstin && (!from || dateStr >= from)) return 'tax';
   return 'nongst';
 }
 

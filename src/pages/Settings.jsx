@@ -3,7 +3,8 @@ import { Building2, ReceiptText, Landmark, Image as ImageIcon, Cloud, Lock, Data
 import { useStore } from '../lib/store.jsx';
 import { STATES, checkGstin, stateFromGstin, normaliseGstin } from '../lib/gst.js';
 import { cleanImage } from '../lib/images.js';
-import { getClientId, setClientId, folderFor, driveFolderUrl } from '../lib/drive.js';
+import { getClientId, setClientId, folderFor, driveFolderUrl, ROOT_FOLDER } from '../lib/drive.js';
+import { APP_NAME } from '../lib/brand.js';
 import { setPin, hasPin, lockNow } from '../lib/lock.js';
 import { normaliseData } from '../lib/model.js';
 import { mergeData } from '../lib/merge.js';
@@ -123,7 +124,7 @@ export default function Settings() {
 
       <SectionCard icon={ReceiptText} title="Bills" description="Numbering, tax and the small print." footer={<SaveBtn sec="bills" />}>
         <Grid>
-          <Text label="Invoice numbers start with" hint={`Like ${b.invoicePrefix || '11S'}/26-27/001. Restarts every April.`} value={b.invoicePrefix} onChange={set('invoicePrefix')} />
+          <Text label="Invoice numbers start with" hint={`Like ${b.invoicePrefix || 'INV'}/26-27/001. Restarts every April.`} value={b.invoicePrefix} onChange={set('invoicePrefix')} />
           <Text label="Proforma numbers start with" hint={`Like ${b.proformaPrefix || 'PI'}/26-27/001`} value={b.proformaPrefix} onChange={set('proformaPrefix')} />
           <Text label="SAC code" value={b.defaultSac} onChange={set('defaultSac')} hint="998391 is architectural services" inputMode="numeric" />
           <Select label="GST rate" value={String(b.defaultGstRate)} onChange={set('defaultGstRate')} options={[['18', '18%'], ['12', '12%'], ['5', '5%']]} />
@@ -147,12 +148,12 @@ export default function Settings() {
       </SectionCard>
 
       <SectionCard icon={ImageIcon} title="Logo, stamp and signature" description="Photograph them on plain white paper. The background is removed for you; if marks remain, try Strong.">
-        <ImageSlot label="Logo" hint="Top left of every bill. The studio logo is used until you upload another." value={b.logo} onChange={saveImage('logo')} fallback="logo.png" />
+        <ImageSlot label="Logo" hint="Top left of every bill." value={b.logo} onChange={saveImage('logo')} />
         <ImageSlot label="Stamp" hint="Printed above Authorised signatory." value={b.stamp} onChange={saveImage('stamp')} />
         <ImageSlot label="Signature" hint="Printed above Authorised signatory. Skip it if your stamp already has the signature." value={b.signature} onChange={saveImage('signature')} />
       </SectionCard>
 
-      <SectionCard id="drive" icon={Cloud} title="Google Drive" description="Everything is kept in the 11 Studio Billing folder of your Drive. The app can only see files it made."
+      <SectionCard id="drive" icon={Cloud} title="Google Drive" description={`Everything is kept in the ${ROOT_FOLDER} folder of your Drive. The app can only see files it made.`}
         footer={sync.signedIn ? <>
           <Btn kind="primary" icon={RefreshCw} onClick={() => syncNow()}>Save now</Btn>
           <Btn kind="secondary" icon={FolderOpen} onClick={async () => window.open(driveFolderUrl(await folderFor([])), '_blank', 'noopener')}>Open folder</Btn>
@@ -185,7 +186,7 @@ export default function Settings() {
 
       <SectionCard icon={DatabaseBackup} title="Backup" description="One file with everything: clients, bills, payments, records and settings. Google Drive also keeps a weekly copy in its Backups folder."
         footer={<>
-          <Btn kind="secondary" icon={Download} onClick={() => downloadText(JSON.stringify(data, null, 1), `11 Studio backup ${todayIST()}.json`, 'application/json')}>Download backup</Btn>
+          <Btn kind="secondary" icon={Download} onClick={() => downloadText(JSON.stringify(data, null, 1), `${APP_NAME} backup ${todayIST()}.json`, 'application/json')}>Download backup</Btn>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium shadow-xs hover:bg-accent focus-within:ring-[3px] focus-within:ring-ring/60">
             <ArchiveRestore className="size-4" />Restore from backup
             <input type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); }} />

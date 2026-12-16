@@ -8,7 +8,17 @@
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <title>11 Studio Billing</title>
+    <title>Folio</title>
+    <script>
+      // apply the saved theme before the first paint (no white flash in dark mode)
+      try {
+        var t = localStorage.getItem('sb.theme') || 'system';
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#161719');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

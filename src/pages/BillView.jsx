@@ -9,7 +9,7 @@ import { formatDate } from '../lib/fy.js';
 import { formatINR, amountInWords } from '../lib/money.js';
 import { stateName } from '../lib/gst.js';
 import { invoiceDoc, pdfFileName } from '../lib/pdfDocs.js';
-import { pdfBlob, downloadBlob, openBlob, withBrandLogo, shareFile, whatsappLink } from '../lib/browserPdf.js';
+import { pdfBlob, downloadBlob, openBlob, shareFile, whatsappLink } from '../lib/browserPdf.js';
 import { driveViewUrl } from '../lib/drive.js';
 import { Page, Btn, Button, Status, Row, List, Amount, Notice, Section, Totals, Card, CardContent, toast } from '../components/ui.jsx';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../components/ui/dropdown-menu.jsx';
@@ -35,7 +35,7 @@ export default function BillView() {
   const canDelete = (inv.billType === 'proforma' || inv.imported) && pays.length === 0 && !inv.convertedTo;
 
   async function makePdf() {
-    return pdfBlob(invoiceDoc(inv, await withBrandLogo(data)));
+    return pdfBlob(invoiceDoc(inv, data));
   }
   async function pdf(mode) {
     setBusy(true);

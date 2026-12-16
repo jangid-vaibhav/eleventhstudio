@@ -39,21 +39,6 @@ export function openBlob(blob) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-let brandLogo;
-/** If no logo is set in Settings, bills use the studio logo that ships with the app. */
-export async function withBrandLogo(data) {
-  if (data.business.logo || data.business.noLogo) return data;
-  try {
-    if (!brandLogo) {
-      const blob = await (await fetch('logo.png')).blob();
-      brandLogo = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
-    }
-    return { ...data, business: { ...data.business, logo: brandLogo } };
-  } catch {
-    return data;
-  }
-}
-
 /** Share a file with the phone's share sheet (WhatsApp, Mail…). Returns false if the device can't. */
 export async function shareFile(blob, filename, title) {
   const file = new File([blob], filename, { type: blob.type || 'application/pdf' });

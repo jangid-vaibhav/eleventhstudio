@@ -1,9 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* 11 Studio palette – taken from the logo: graphite glyph + marigold ring */
+/* Palette taken from the Eleventh Studio logo: graphite glyph + marigold ring */
 :root {
   --radius: 0.625rem;
   --background: #ffffff;
@@ -29,6 +29,33 @@
   --brand-ink: #9a5200;          /* marigold dark enough for text */
   --paid: #2f7a4e;
   --paid-soft: #e9f4ee;
+  color-scheme: light;
+}
+
+/* Dark: warm graphite surfaces, the marigold stays as the one bright colour */
+.dark {
+  --background: #161719;
+  --foreground: #ececea;
+  --card: #1c1d20;
+  --card-foreground: #ececea;
+  --popover: #1f2023;
+  --popover-foreground: #ececea;
+  --primary: #ececea;
+  --primary-foreground: #1c1d20;
+  --secondary: #26272b;
+  --secondary-foreground: #ececea;
+  --muted: #26272b;
+  --muted-foreground: #a2a5ab;
+  --accent: #2a2b2f;
+  --accent-foreground: #ececea;
+  --destructive: #ef6a60;
+  --border: #2e3034;
+  --input: #3a3c41;
+  --brand-soft: #3a2a14;
+  --brand-ink: #f6ad5a;
+  --paid: #6fcf97;
+  --paid-soft: #183323;
+  color-scheme: dark;
 }
 
 @theme inline {
