@@ -3,7 +3,7 @@
 Simple billing for **11 Studio** (architecture & interior design). It replaces Tally for our needs:
 proforma and GST tax invoices, payments, who-owes-what, GST report for the CA, and a searchable place for all our old records.
 
-- Runs in the browser (phone or computer) and works **offline**.
+- Runs in the browser (phone or computer) and works **offline**: after one visit the app opens without internet (with your PIN), and changes are saved to Drive when you're back online.
 - Data lives in **your own Google Drive**, in a folder called **11 Studio Billing**.
 - The website is hosted free on **GitHub Pages**. The repository holds **only code, never business data**.
 
@@ -127,6 +127,7 @@ npm run build
 ```
 .github/workflows/deploy.yml   Build, test and publish to GitHub Pages on push to main
 index.html, public/            Page shell, app manifest
+sw-template.js                 Offline support: saves the app's own files on the device (never data)
 src/
   main.jsx, App.jsx            Start-up, routes, navigation, lock
   styles.css                   Tailwind v4 theme: colours from the logo (graphite #36383C, marigold #F7941D)
