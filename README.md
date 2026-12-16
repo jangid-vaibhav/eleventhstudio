@@ -1,0 +1,181 @@
+# 11 Studio Billing
+
+Simple billing for **11 Studio** (architecture & interior design). It replaces Tally for our needs:
+proforma and GST tax invoices, payments, who-owes-what, GST report for the CA, and a searchable place for all our old records.
+
+- Runs in the browser (phone or computer) and works **offline**.
+- Data lives in **your own Google Drive**, in a folder called **11 Studio Billing**.
+- The website is hosted free on **GitHub Pages**. The repository holds **only code, never business data**.
+
+---
+
+## Where is the data stored?
+
+| What | Where |
+|---|---|
+| Clients, projects, bills, payments, old-record notes, settings | `11 Studio Billing/data.json` in your Google Drive |
+| Invoice PDFs | `11 Studio Billing/Invoices/<year>/<month>/` |
+| Uploaded originals (old invoices, handover papers…) | `11 Studio Billing/Imports/` |
+| Weekly safety copies | `11 Studio Billing/Backups/` |
+| Working copy for offline use | The browser on each device (IndexedDB) |
+
+**Why Google Drive and not GitHub?** A GitHub Pages site must come from a *public* repository on the free plan, so client names, GSTINs and amounts must never go there. Writing to GitHub from a browser would also need a secret token stored in the browser. Google Drive is private to you, free up to 15 GB, and simple to back up.
+Size: the data file grows about 1 MB per few thousand bills, and a PDF is about 50–100 KB. Even hundreds of bills a year use only a few hundred MB over many years.
+
+The app uses the `drive.file` permission only, so it can see **only the files it created**. Nothing else in your Drive is visible to it.
+
+## Who can open it?
+
+The link can be public. The data is still private:
+
+1. The app opens with **Sign in with Google**.
+2. Only the emails in the `ALLOWED_EMAILS` GitHub secret get past the lock. Only a SHA-256 hash of each email is built into the site, never the email itself.
+3. Even without that list, another Google account would see only its *own* empty Drive, never yours.
+4. Optional **PIN** (Settings → Lock) to open the app on your own device when offline.
+
+---
+
+## Setup (one time, about 20 minutes)
+
+### 1. Google Cloud: get an OAuth Client ID
+
+1. Go to <https://console.cloud.google.com/> and create a project, e.g. **11 Studio Billing**.
+2. **APIs & Services → Library**: search for **Google Drive API** and click **Enable**.
+3. **APIs & Services → OAuth consent screen** (also called *Google Auth Platform → Branding / Audience*):
+   - User type: **External**. App name: *11 Studio Billing*. Add your email as support and developer contact.
+   - **Data access / Scopes**: add `.../auth/drive.file` (*See, edit, create and delete only the specific Google Drive files you use with this app*).
+   - **Audience → Test users**: add your own Gmail address (and anyone else allowed). In *Testing* mode only test users can sign in. That is fine for a private tool, but Google asks testers to sign in again every 7 days. To avoid that, click **Publish app**. `drive.file` is a non-sensitive scope, so no Google review is needed.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**
+   - Application type: **Web application**
+   - **Authorised JavaScript origins**:
+     - `https://<your-github-username>.github.io`
+     - `http://localhost:5173` (only if you run it on your computer)
+   - No redirect URIs are needed.
+5. Copy the **Client ID** (looks like `1234-abc.apps.googleusercontent.com`). It is a public value, not a password. **Never create or paste a client *secret* anywhere in this project.**
+
+### 2. GitHub: publish the site
+
+1. Repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Settings → Secrets and variables → Actions**:
+   - **Variables** tab → *New repository variable* → `GOOGLE_CLIENT_ID` = the Client ID from step 1.
+   - **Secrets** tab → *New repository secret* → `ALLOWED_EMAILS` = `you@gmail.com` (comma-separate several).
+3. Push to `main` (or **Actions → Deploy to GitHub Pages → Run workflow**). After about a minute the site is at
+   `https://<your-github-username>.github.io/<repository-name>/`.
+
+> On a free GitHub plan, Pages works only for a **public** repository. That is fine because the repository contains only code. All data stays in Google Drive.
+
+### 3. First use
+
+1. Open the site → **Sign in with Google** → allow access.
+2. **Settings**: address, GSTIN (the state fills in by itself), PAN, *GST registered from* date, bank details. Upload the logo, stamp and signature: photograph them on white paper and the white background is removed automatically.
+3. Add clients → make your first bill.
+
+---
+
+## Daily use
+
+- **New bill → Proforma**: send it to the client. When the money arrives, open it and tap **Payment received**. It becomes a tax invoice with the next number, dated on the payment day, and the payment is recorded.
+- **Tax invoice / Non-GST bill**: made directly when needed. Use non-GST only for dates before GST registration.
+- **Payment received**: from Home or any client. If the client kept back TDS, enter it. TDS counts as paid.
+- **Reports**: GST files (GSTR-1 style CSVs) for the CA, income summary per financial year, client statements as PDF.
+- **Search** (top bar): clients, bills, amounts, GSTINs, and words *inside* old records.
+
+### Moving old data in
+
+- **Import old bills**: drop PDFs, photos or an Excel/CSV register. The app reads client, date, invoice number, amounts and GSTIN. **You check every row** before saving. Original numbers are kept, and the originals are saved under *Old records* and in `Drive/11 Studio Billing/Imports`.
+- **Old records**: for everything else (old invoice notebooks, project completion and handover papers, agreements, notes). Drop a whole folder's files in. Each file becomes a searchable record. Photos and scanned PDFs are read with OCR (text recognition). Word `.docx`, Excel and text files are read too.
+- Files on SharePoint/OneDrive: open the folder → **Download** (it comes as a zip) → unzip → drag the files into *Old records* or *Import old bills*.
+- Old `.xls` files: open in Excel and *Save As* `.xlsx` first.
+
+---
+
+## How the GST maths works
+
+All money is stored in **whole paise** (integers), so there are no floating-point errors.
+
+- Line amount = qty × rate, rounded to the paisa.
+- Tax is worked out on the total taxable value.
+- **Same state** (your state = place of supply): CGST = SGST = half the rate each, **each rounded separately** (so CGST+SGST can differ from IGST by 1 paisa, which is correct).
+- **Other state**: IGST at the full rate.
+- Rounding is half-up to the paisa. The grand total is rounded to the nearest rupee (50 paise goes up) and the difference shows as *Round off*. This can be turned off in Settings.
+- **Place of supply** defaults to the project's *site state* if set, otherwise the client's state. For work on immovable property, GST law usually treats the site's location as the place of supply. Check with your CA for unusual cases.
+- Numbers look like `PREFIX/25-26/001` and start again at 001 every April. Proformas use `PI/25-26/001`.
+- Amount in words uses the Indian system (lakh, crore).
+
+These rules are covered by automated tests in `tests/` (`npm test`).
+
+---
+
+## Developing
+
+```bash
+npm install
+cp .env.example .env.local   # put your Client ID in it
+npm run dev                  # http://localhost:5173
+npm test                     # invoice maths, reports, import, sync tests
+npm run build
+```
+
+### File structure
+
+```
+.github/workflows/deploy.yml   Build, test and publish to GitHub Pages on push to main
+index.html, public/            Page shell, app manifest
+src/
+  main.jsx, App.jsx            Start-up, routes, navigation, lock
+  styles.css                   The whole look (minimal, mobile first)
+  components/ui.jsx            Buttons, fields, money input, lists, dialogs
+  pages/                       One file per screen (Home, Bills, BillEdit, BillView, Clients,
+                               ClientView, ProjectView, Payments, Reports, Import, Records,
+                               RecordView, Settings, Search, Lock)
+  lib/
+    money.js                   Paise maths, ₹1,23,456.00 format, amount in words
+    gst.js                     State codes, GSTIN check, CGST/SGST/IGST calculation
+    fy.js                      Financial year (Apr–Mar), dates, invoice numbering
+    model.js                   Data shape, balances, dashboard, proforma → tax invoice
+    reports.js                 GSTR-1 tables, income summary, client statement
+    pdfDocs.js                 Invoice and statement PDF layouts
+    importParse.js             Reads invoice details out of text / spreadsheet rows
+    extract.js                 PDF text, OCR for photos, Excel/CSV/Word reading (in the browser)
+    search.js                  Search across everything
+    merge.js                   Combines offline changes with the Drive copy
+    store.jsx                  Local storage + Google Drive sync + upload queue
+    drive.js                   Google sign-in and Drive calls
+    lock.js                    Email allow-list and PIN
+    images.js                  Removes white background from stamp/signature
+tests/                         Automated tests with sample data
+```
+
+### Data model (`data.json`)
+
+```js
+{
+  schemaVersion: 1,
+  business: { name, tagline, address, stateCode, gstin, pan, phone, email, website,
+              gstRegisteredFrom, defaultSac: "998391", defaultGstRate: 18,
+              invoicePrefix: "11S", proformaPrefix: "PI", roundToRupee: true, terms,
+              bank: { accountName, accountNumber, ifsc, bankName, branch, upi },
+              logo, stamp, signature /* PNG data URLs */, updatedAt },
+  clients:  [{ id, name, gstin, stateCode, address, contactPerson, phone, email, notes, createdAt, updatedAt }],
+  projects: [{ id, clientId, name, location, siteStateCode, fee /* paise before GST, or null */,
+               status, startDate, notes, ... }],
+  invoices: [{ id, billType: "proforma" | "tax" | "nongst", number, date, clientId, projectId,
+               placeOfSupply, gstRate, taxType: "intra" | "inter" | "none",
+               items: [{ description, sac, qty, rate, amount }],
+               totals: { taxable, cgst, sgst, igst, tax, roundOff, total },   // all paise
+               notes, reference, cancelled, convertedTo /* proforma → invoice id */,
+               fromProforma, imported, fixedTotals, sourceRecordId, pdfFileId, ... }],
+  payments: [{ id, date, amount, tds, mode, reference, notes, clientId, projectId, invoiceId, ... }],
+  records:  [{ id, title, kind, year, clientId, projectId, tags, notes,
+               text /* words found in the files, for search */,
+               files: [{ key, name, size, type, driveId }], ... }]
+}
+```
+
+Every record has `createdAt` and `updatedAt`. A deleted record stays as `{ id, deleted: true, updatedAt }` so the deletion reaches other devices. When two devices change data offline, the newer version of each record wins.
+
+### Privacy rules for this repository
+
+- No client data, backups, invoices or `.env` files are committed (see `.gitignore`).
+- No API keys or client secrets anywhere. The only Google value is the public OAuth Client ID, passed in at build time.
+- Uploaded files are read **inside the browser**. They are sent only to your Google Drive. Photo text recognition (OCR) downloads its English language file once from a public CDN. Your images are not uploaded anywhere.
