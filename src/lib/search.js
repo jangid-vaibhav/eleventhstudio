@@ -19,7 +19,7 @@ export function buildIndex(data) {
   for (const i of live(data.invoices)) {
     const c = byId(data.clients, i.clientId);
     const p = byId(data.projects, i.projectId);
-    items.push({ type: i.billType === 'proforma' ? 'Proforma' : 'Invoice', id: i.id, title: `${i.number} · ${formatINR(i.totals?.total || 0)}`,
+    items.push({ type: i.billType === 'proforma' ? 'Payment request' : 'Bill', id: i.id, title: `${i.number} · ${formatINR(i.totals?.total || 0)}`,
       subtitle: `${c?.name || i.clientName || ''} · ${formatDate(i.date)} · ${STATUS_LABEL[invoiceStatus(data, i)]}`, date: i.date,
       link: `/invoices/${i.id}`,
       text: [i.number, c?.name, i.clientName, p?.name, i.notes, formatDate(i.date), i.date, ...(i.items || []).map((x) => x.description),
@@ -33,7 +33,7 @@ export function buildIndex(data) {
   }
   for (const r of live(data.records)) {
     const c = byId(data.clients, r.clientId);
-    items.push({ type: 'Old record', id: r.id, title: r.title, subtitle: [r.kind, r.year, c?.name || r.clientName].filter(Boolean).join(' · '),
+    items.push({ type: 'Document', id: r.id, title: r.title, subtitle: [r.kind, r.year, c?.name || r.clientName].filter(Boolean).join(' · '),
       date: r.date, link: `/records/${r.id}`,
       text: [r.title, r.kind, r.year, r.clientName, c?.name, r.projectName, (r.tags || []).join(' '), r.notes, r.text,
         ...(r.files || []).map((f) => f.name)].join(' ') });

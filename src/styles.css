@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/mulish";
+@import "@fontsource-variable/anek-latin";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -59,7 +60,8 @@
 }
 
 @theme inline {
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Mulish Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anek Latin Variable", "Mulish Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -94,8 +96,10 @@
   html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "ss01", "cv11";
   }
+  /* Anek Latin for headings and big figures, Mulish for everything else */
+  h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.005em; }
+  h1 { font-weight: 600; }
   /* money and numbers line up in columns */
   .num, input[inputmode="decimal"], input[inputmode="numeric"], table { font-variant-numeric: tabular-nums; }
   /* iOS: date inputs and selects must never be wider than their box */

@@ -59,7 +59,7 @@ export default function ProjectView() {
           <List>{pays.map((x) => <Row key={x.id} onClick={() => setSheet({ k: 'pay', existing: x })} title={formatINR(x.amount)} sub={`${formatDate(x.date)}, ${x.mode}`} right={x.tds ? <span className="text-sm text-muted-foreground">+ {formatINR(x.tds)} TDS</span> : null} />)}</List>
         )}
       </Section>
-      {records.length > 0 && <Section title="Old records"><List>{records.map((r) => <Row key={r.id} to={`/records/${r.id}`} icon={Archive} title={r.title} sub={[r.kind, r.year].filter(Boolean).join(', ')} />)}</List></Section>}
+      {records.length > 0 && <Section title="Documents"><List>{records.map((r) => <Row key={r.id} to={`/records/${r.id}`} icon={Archive} title={r.title} sub={[r.kind, r.year].filter(Boolean).join(', ')} />)}</List></Section>}
       {p.notes && <Section title="Notes"><p className="whitespace-pre-line text-sm">{p.notes}</p></Section>}
       {sheet?.k === 'edit' && <ProjectForm project={p} onClose={() => setSheet(null)} />}
       {sheet?.k === 'pay' && <PaymentForm clientId={p.clientId} projectId={id} existing={sheet.existing} onClose={() => setSheet(null)} />}

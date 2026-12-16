@@ -9,9 +9,9 @@ import { Input } from '../components/ui/input.jsx';
 
 const guessYear = (s) => (String(s).match(/\b(20[0-3]\d|19[89]\d)\b/) || [])[1] || '';
 
-export function RecordForm({ record, onClose }) {
+export function RecordForm({ record, onClose, defaults = {} }) {
   const { data, save, saveMany, keepFile } = useStore();
-  const [f, setF] = useState(() => record ? { ...record, tags: (record.tags || []).join(', ') } : { title: '', kind: RECORD_KINDS[1], clientId: '', projectId: '', year: '', tags: '', notes: '' });
+  const [f, setF] = useState(() => record ? { ...record, tags: (record.tags || []).join(', ') } : { title: '', kind: RECORD_KINDS[1], clientId: '', projectId: '', year: '', tags: '', notes: '', ...defaults });
   const [files, setFiles] = useState([]);
   const [separate, setSeparate] = useState(true);
   const [busy, setBusy] = useState('');
@@ -64,7 +64,7 @@ export function RecordForm({ record, onClose }) {
   }
 
   return (
-    <Sheet title={record ? 'Edit record' : 'Add old records'} description={record ? undefined : 'Files are read on this device so you can search their text later.'} onClose={onClose} footer={<>
+    <Sheet title={record ? 'Edit document' : 'Add documents'} description={record ? undefined : 'Files are read on this device so you can search their text later.'} onClose={onClose} footer={<>
       <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
       <Btn kind="primary" onClick={submit} disabled={!!busy}>{busy ? 'Reading files…' : 'Save'}</Btn>
     </>}>
@@ -101,13 +101,13 @@ export default function Records() {
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
-  const index = useMemo(() => buildIndex(data).filter((i) => i.type === 'Old record'), [data]);
+  const index = useMemo(() => buildIndex(data).filter((i) => i.type === 'Document'), [data]);
   const all = live(data.records).filter((r) => !kind || r.kind === kind).sort((a, b) => String(b.year || '').localeCompare(String(a.year || '')) || (a.title || '').localeCompare(b.title || ''));
   const found = q ? search(index, q, { limit: 200 }).map((r) => ({ rec: byId(data.records, r.id), r })).filter((x) => x.rec && (!kind || x.rec.kind === kind)) : null;
 
   return (
-    <Page title="Old records" description="Old invoice books, project completion papers, agreements and notes, all searchable."
-      actions={<Btn kind="primary" icon={Plus} onClick={() => setAdding(true)}>Add records</Btn>}>
+    <Page title="Documents" back="/clients" description="Agreements, handover and completion papers, old registers and notes, all searchable."
+      actions={<Btn kind="primary" icon={Plus} onClick={() => setAdding(true)}>Add documents</Btn>}>
       {all.length > 0 || q ? (
         <div className="mb-4 grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_240px] [&>*]:min-w-0">
           <label className="relative mb-4 block">
@@ -118,7 +118,7 @@ export default function Records() {
         </div>
       ) : null}
       {all.length === 0 && !q ? (
-        <Empty icon={Archive} title="Nothing here yet" action={<Btn kind="primary" icon={Plus} onClick={() => setAdding(true)}>Add old records</Btn>}>
+        <Empty icon={Archive} title="Nothing here yet">
           Drop in a whole folder of old files. PDFs, photos, Excel sheets and Word files are read so you can search them.
         </Empty>
       ) : found ? (

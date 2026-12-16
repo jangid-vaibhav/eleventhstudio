@@ -14,7 +14,7 @@ export default function RecordView() {
   const { data, remove, getLocalFile } = useStore();
   const [edit, setEdit] = useState(false);
   const r = byId(data.records, id);
-  if (!r) return <Page title="Record not found" back="/records" />;
+  if (!r) return <Page title="Document not found" back="/clients" />;
 
   async function open(f) {
     if (f.driveId) { window.open(driveViewUrl(f.driveId), '_blank', 'noopener'); return; }
@@ -23,7 +23,7 @@ export default function RecordView() {
   }
 
   return (
-    <Page title={r.title} back="/records"
+    <Page title={r.title} back={r.clientId ? `/clients/${r.clientId}` : '/records'}
       description={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {r.kind && <span>{r.kind}</span>}{r.year && <span>{r.year}</span>}
         {r.clientId && <Link to={`/clients/${r.clientId}`} className="hover:underline">{r.clientName || byId(data.clients, r.clientId)?.name}</Link>}
@@ -43,7 +43,7 @@ export default function RecordView() {
       {r.notes && <Section title="Notes"><p className="whitespace-pre-line text-sm leading-relaxed">{r.notes}</p></Section>}
       {r.text && <Section title="Text found in the files"><pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl border bg-muted/40 p-4 font-sans text-sm leading-relaxed">{r.text}</pre></Section>}
       <div className="mt-8">
-        <Btn kind="danger" icon={Trash2} onClick={async () => { if (window.confirm('Delete this record? Files already in Google Drive stay there.')) { await remove('records', r.id); toast('Record deleted'); nav('/records'); } }}>Delete record</Btn>
+        <Btn kind="danger" icon={Trash2} onClick={async () => { if (window.confirm('Delete this document? Files already in Google Drive stay there.')) { await remove('records', r.id); toast('Document deleted'); nav(r.clientId ? `/clients/${r.clientId}` : '/records'); } }}>Delete document</Btn>
       </div>
       {edit && <RecordForm record={r} onClose={() => setEdit(false)} />}
     </Page>

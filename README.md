@@ -1,7 +1,7 @@
 # Bahi, by Eleventh Studio
 
 **Bahi** (from *bahi-khata*, the traditional Indian account book) is simple billing for design studios, made by **Eleventh Studio** (architecture & interior design). It replaces Tally for our needs:
-proforma and GST tax invoices, payments, who-owes-what, GST report for the CA, and a searchable place for all our old records.
+GST invoices and payment requests, payments, who-owes-what, GST report for the CA, and all old bills and project papers in one searchable place.
 
 Each business that signs in answers three short setup questions (name, GST, invoice numbering) and then sees only its own details and data.
 The app's name lives in one place: `src/lib/brand.js` (plus the `<title>` in `index.html` and `public/manifest.webmanifest`).
@@ -86,19 +86,22 @@ To open the app to people outside the list, delete the `ALLOWED_EMAILS` secret a
 
 ## Daily use
 
-- **New bill → Proforma**: send it to the client. When the money arrives, open it and tap **Payment received**. It becomes a tax invoice with the next number, dated on the payment day, and the payment is recorded.
-- **Tax invoice / Non-GST bill**: made directly when needed. Use non-GST only for dates before GST registration.
+The app has five places: **Home**, **Bills**, **Clients**, **Reports**, **Settings**.
+
+- **New bill → Invoice**: a GST tax invoice. If the date is before your GST registration it becomes an invoice without GST by itself.
+- **New bill → Payment request** (a *proforma invoice*): asks for money first. GST is shown but is due only once you're paid. When the money arrives, tap **Payment received**: it becomes a tax invoice with the next number, dated on the payment day.
+- **Bills** lists everything (new bills, payment requests and old imported bills) with three filters: **All**, **Paid**, **Not paid**.
 - **Payment received**: from Home or any client. If the client kept back TDS, enter it. TDS counts as paid.
 - **On a bill**: Download PDF, **Share** (WhatsApp, mail… from your phone's share sheet), and in the ••• menu: edit, **make a copy** (for the next stage of the same project), send a **WhatsApp reminder** with your bank and UPI details, cancel or delete.
-- **Projects**: set the total fee to see received vs still due; tap **Mark completed** when handed over.
+- **Clients** hold everything about a client: their **projects** (fee, billed, received), bills, payments and **documents** (agreements, handover and completion papers). Money is tracked per client.
 - **Reports**: GST files (GSTR-1 style CSVs) for the CA, income summary per financial year, client statements as PDF.
-- **Search** (top bar): clients, bills, amounts, GSTINs, and words *inside* old records.
+- **Search** (top bar): clients, bills, amounts, GSTINs, and words *inside* documents.
 
 ### Moving old data in
 
-- **Import old bills**: drop PDFs, photos or an Excel/CSV register. The app reads client, date, invoice number, amounts and GSTIN. **You check every row** before saving. Original numbers are kept, and the originals are saved under *Old records* and in `Drive/Bahi/Imports`.
-- **Old records**: for everything else (old invoice notebooks, project completion and handover papers, agreements, notes). Drop a whole folder's files in. Each file becomes a searchable record. Photos and scanned PDFs are read with OCR (text recognition). Word `.docx`, Excel and text files are read too.
-- Files on SharePoint/OneDrive: open the folder → **Download** (it comes as a zip) → unzip → drag the files into *Old records* or *Import old bills*.
+- **Bills → Import old bills**: drop PDFs, photos or an Excel/CSV register. The app reads client, date, invoice number, amounts and GSTIN. **You check every row** before saving. They then show under **Bills** like any other bill, with their original number, marked *Old bill*, and **Original bill** opens the original file (kept in `Drive/Bahi/Imports`).
+- **Documents** (on a client's page): for papers that are not bills (handover and completion papers, agreements, notes). Photos and scanned PDFs are read with OCR so their text is searchable. Word `.docx`, Excel and text files are read too.
+- Files on SharePoint/OneDrive: open the folder → **Download** (it comes as a zip) → unzip → drag the bills into *Import old bills* and the rest into a client's *Documents*.
 - Old `.xls` files: open in Excel and *Save As* `.xlsx` first.
 
 ---
@@ -113,7 +116,7 @@ All money is stored in **whole paise** (integers), so there are no floating-poin
 - **Other state**: IGST at the full rate.
 - Rounding is half-up to the paisa. The grand total is rounded to the nearest rupee (50 paise goes up) and the difference shows as *Round off*. This can be turned off in Settings.
 - **Place of supply** defaults to the project's *site state* if set, otherwise the client's state. For work on immovable property, GST law usually treats the site's location as the place of supply. Check with your CA for unusual cases.
-- Numbers look like `PREFIX/25-26/001` and start again at 001 every April. Proformas use `PI/25-26/001`.
+- Numbers look like `PREFIX/25-26/001` and start again at 001 every April. Payment requests (proformas) use `PI/25-26/001`.
 - Amount in words uses the Indian system (lakh, crore).
 
 These rules are covered by automated tests in `tests/` (`npm test`).
@@ -138,11 +141,13 @@ index.html, public/            Page shell, app manifest
 sw-template.js                 Offline support: saves the app's own files on the device (never data)
 src/
   main.jsx, App.jsx            Start-up, routes, navigation, lock
-  styles.css                   Tailwind v4 theme: colours from the logo (graphite #36383C, marigold #F7941D)
+  styles.css                   Tailwind v4 theme: colours from the logo (graphite #36383C, marigold #F7941D),
+                               light (default) and dark
   components/ui/               shadcn/ui-style building blocks (Radix UI + Tailwind): button, input,
                                card, badge, dialog (bottom sheet on phones), tabs, dropdown menu
   components/ui.jsx            The app's kit built on them: Page, fields, money input, lists, sheets
-                               Icons: lucide-react. Toasts: sonner. Font: Instrument Sans.
+                               Icons: lucide-react. Toasts: sonner. Fonts: Mulish (text) and Anek Latin
+                               (headings, figures); the PDFs use the same two from public/fonts (SIL OFL).
   pages/                       One file per screen (Home, Bills, BillEdit, BillView, Clients,
                                ClientView, ProjectView, Payments, Reports, Import, Records,
                                RecordView, Settings, Search, Lock)

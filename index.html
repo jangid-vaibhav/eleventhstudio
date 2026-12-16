@@ -12,7 +12,7 @@
     <script>
       // apply the saved theme before the first paint (no white flash in dark mode)
       try {
-        var t = localStorage.getItem('sb.theme') || 'system';
+        var t = localStorage.getItem('sb.theme') || 'light';
         if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) {
           document.documentElement.classList.add('dark');
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#161719');

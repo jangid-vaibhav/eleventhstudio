@@ -16,7 +16,7 @@ function CollectedRing({ received, billed }) {
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="9" />
       {pct > 0 && <circle cx="60" cy="60" r={r} fill="none" stroke="var(--brand)" strokeWidth="9" strokeLinecap="round"
         strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 60 60)" style={{ transition: 'stroke-dasharray .6s ease' }} />}
-      <text x="60" y="58" textAnchor="middle" className="num" style={{ font: '600 24px var(--font-sans)', fill: 'var(--foreground)' }}>{Math.round(pct * 100)}%</text>
+      <text x="60" y="58" textAnchor="middle" className="num" style={{ font: '600 26px var(--font-display)', fill: 'var(--foreground)' }}>{Math.round(pct * 100)}%</text>
       <text x="60" y="78" textAnchor="middle" style={{ font: '500 10.5px var(--font-sans)', fill: 'var(--muted-foreground)' }}>collected</text>
     </svg>
   );
@@ -56,23 +56,23 @@ export default function Home() {
           <CollectedRing received={db.receivedThisFy + db.tdsThisFy} billed={db.billedThisFy} />
           <div className="sm:hidden">
             <div className="text-sm text-muted-foreground">Received this year</div>
-            <div className="num text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</div>
+            <div className="num font-display text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</div>
             <div className="text-xs text-muted-foreground">of {formatINR(db.billedThisFy, { decimals: false })} billed</div>
           </div>
         </div>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
           <div className="hidden sm:block">
             <dt className="text-sm text-muted-foreground">Received</dt>
-            <dd className="num mt-1 text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</dd>
+            <dd className="num font-display mt-1 text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</dd>
             <dd className="mt-1 text-xs text-muted-foreground">of {formatINR(db.billedThisFy, { decimals: false })} billed{db.tdsThisFy ? `, plus ${formatINR(db.tdsThisFy, { decimals: false })} TDS` : ''}</dd>
           </div>
           <a href="#/bills?show=unpaid" className="flex items-center justify-between rounded-lg sm:block">
             <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Hourglass className="size-4 sm:hidden" />Still to receive</dt>
-            <dd className="num text-lg font-semibold text-brand-ink sm:mt-1 sm:text-2xl">{formatINR(db.totalOutstanding, { decimals: false })}</dd>
+            <dd className="num font-display text-lg font-semibold text-brand-ink sm:mt-1 sm:text-2xl">{formatINR(db.totalOutstanding, { decimals: false })}</dd>
           </a>
           <a href="#/reports" className="flex items-center justify-between rounded-lg sm:block">
             <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Landmark className="size-4 sm:hidden" />GST billed</dt>
-            <dd className="num text-lg font-semibold sm:mt-1 sm:text-2xl">{formatINR(db.gstThisFy, { decimals: false })}</dd>
+            <dd className="num font-display text-lg font-semibold sm:mt-1 sm:text-2xl">{formatINR(db.gstThisFy, { decimals: false })}</dd>
           </a>
         </dl>
       </div>

@@ -83,9 +83,9 @@ export const byId = (arr, id) => (arr || []).find((r) => r.id === id && !r.delet
 // ---------- invoices ----------
 
 export const BILL_TYPES = {
-  proforma: 'Proforma invoice',
+  proforma: 'Payment request',
   tax: 'Tax invoice',
-  nongst: 'Invoice (non-GST)',
+  nongst: 'Invoice without GST',
 };
 
 /** Which kind of bill is normal on a given date (before/after GST registration). */
@@ -173,8 +173,8 @@ export const STATUS_LABEL = {
   'part-paid': 'Part paid',
   unpaid: 'Not paid',
   cancelled: 'Cancelled',
-  converted: 'Paid – tax invoice made',
-  awaiting: 'Waiting for payment',
+  converted: 'Paid – invoice made',
+  awaiting: 'Not paid',
 };
 
 /** Real bills (tax + non-GST) that count towards what clients owe. */

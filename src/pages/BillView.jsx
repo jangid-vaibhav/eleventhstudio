@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
-  IndianRupee, Download, Share2, Ellipsis, Pencil, Copy, MessageCircle, CloudUpload, ExternalLink, Ban, Trash2, Eye,
+  IndianRupee, Download, Share2, Ellipsis, Pencil, Copy, MessageCircle, CloudUpload, ExternalLink, Ban, Trash2, Eye, FileText,
 } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { byId, live, invoiceStatus, paidOnInvoice, invoiceBalance, BILL_TYPES } from '../lib/model.js';
@@ -18,7 +18,7 @@ import PaymentForm from './PaymentForm.jsx';
 export default function BillView() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { data, save, remove, queuePdf, sync } = useStore();
+  const { data, save, remove, queuePdf, sync, getLocalFile } = useStore();
   const [pay, setPay] = useState(null);
   const [busy, setBusy] = useState(false);
   const inv = byId(data.invoices, id);
@@ -33,6 +33,20 @@ export default function BillView() {
   const madeInto = inv.convertedTo && byId(data.invoices, inv.convertedTo);
   const canPay = !inv.cancelled && ((inv.billType === 'proforma' && !inv.convertedTo) || (inv.billType !== 'proforma' && balance > 0));
   const canDelete = (inv.billType === 'proforma' || inv.imported) && pays.length === 0 && !inv.convertedTo;
+
+  // the original scan / PDF of an imported old bill
+  const original = inv.sourceRecordId ? byId(data.records, inv.sourceRecordId)?.files?.[0] : null;
+  async function openOriginal() {
+    if (original.driveId) { window.open(driveViewUrl(original.driveId), '_blank', 'noopener'); return; }
+    const blob = await getLocalFile(original.key);
+    if (blob) openBlob(blob); else toast('The original was added on another device and has not reached Google Drive yet.', true);
+  }
+
+  async function shareOriginal() {
+    const blob = original.key ? await getLocalFile(original.key) : null;
+    if (blob && (await shareFile(blob, original.name, `${inv.number}`))) return;
+    openOriginal();
+  }
 
   async function makePdf() {
     return pdfBlob(invoiceDoc(inv, data));
@@ -61,7 +75,7 @@ export default function BillView() {
 
   return (
     <Page title={inv.number} back="/bills"
-      description={<span className="flex flex-wrap items-center gap-2"><Status status={st} />{BILL_TYPES[inv.billType]}, {formatDate(inv.date)}{inv.imported ? ', imported' : ''}</span>}
+      description={<span className="flex flex-wrap items-center gap-2"><Status status={st} />{inv.imported ? 'Old bill' : BILL_TYPES[inv.billType]}, {formatDate(inv.date)}</span>}
       actions={
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><Ellipsis /></Button></DropdownMenuTrigger>
@@ -69,6 +83,7 @@ export default function BillView() {
             {!inv.convertedTo && <DropdownMenuItem onSelect={() => nav(`/invoices/${inv.id}/edit`)}><Pencil />Edit</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => nav(`/bills/new?copy=${inv.id}`)}><Copy />Make a copy</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => pdf('open')}><Eye />Preview PDF</DropdownMenuItem>
+            {original && <DropdownMenuItem onSelect={() => pdf('download')}><Download />Download in the new layout</DropdownMenuItem>}
             {canPay && <DropdownMenuItem onSelect={remind}><MessageCircle />Send reminder on WhatsApp</DropdownMenuItem>}
             {sync.signedIn && <DropdownMenuItem onSelect={() => { queuePdf(inv.id); toast('PDF will be saved to Google Drive'); }}><CloudUpload />Save PDF to Drive</DropdownMenuItem>}
             {inv.pdfFileId && <DropdownMenuItem onSelect={() => window.open(driveViewUrl(inv.pdfFileId), '_blank', 'noopener')}><ExternalLink />Open in Google Drive</DropdownMenuItem>}
@@ -86,12 +101,14 @@ export default function BillView() {
       }>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {canPay && <Btn kind="accent" big icon={IndianRupee} className="col-span-2 sm:col-span-1" onClick={() => setPay(inv.billType === 'proforma' ? { proforma: inv } : { invoiceId: inv.id })}>Payment received</Btn>}
-        <Btn kind={canPay ? 'secondary' : 'primary'} big icon={Download} onClick={() => pdf('download')} disabled={busy}>Download PDF</Btn>
-        <Btn kind="secondary" big icon={Share2} onClick={() => pdf('share')} disabled={busy}>Share</Btn>
+        {original
+          ? <Btn kind={canPay ? 'secondary' : 'primary'} big icon={FileText} onClick={openOriginal}>Original bill</Btn>
+          : <Btn kind={canPay ? 'secondary' : 'primary'} big icon={Download} onClick={() => pdf('download')} disabled={busy}>Download PDF</Btn>}
+        <Btn kind="secondary" big icon={Share2} onClick={() => (original ? shareOriginal() : pdf('share'))} disabled={busy}>Share</Btn>
       </div>
 
-      {madeInto && <Notice action={<Btn size="sm" to={`/invoices/${madeInto.id}`}>Open</Btn>}>Paid. Tax invoice {madeInto.number} was made from this proforma.</Notice>}
-      {madeFrom && <Notice action={<Btn size="sm" to={`/invoices/${madeFrom.id}`}>Open</Btn>}>Made from proforma {madeFrom.number}.</Notice>}
+      {madeInto && <Notice action={<Btn size="sm" to={`/invoices/${madeInto.id}`}>Open</Btn>}>Paid. Invoice {madeInto.number} was made from this payment request.</Notice>}
+      {madeFrom && <Notice action={<Btn size="sm" to={`/invoices/${madeFrom.id}`}>Open</Btn>}>Made from payment request {madeFrom.number}.</Notice>}
       {inv.cancelled && <Notice tone="warn">This bill is cancelled. It is kept for your records and counted as cancelled in the GST report.</Notice>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -103,8 +120,8 @@ export default function BillView() {
               {client?.gstin && <div className="num text-sm text-muted-foreground">GSTIN {client.gstin}</div>}
             </div>
             <div className="min-w-0">
-              <div className="text-xs text-muted-foreground">Project</div>
-              {project ? <Link to={`/projects/${project.id}`} className="mt-0.5 block truncate font-medium hover:underline">{project.name}</Link> : <div className="mt-0.5 text-muted-foreground">None</div>}
+              {project && <><div className="text-xs text-muted-foreground">Project</div>
+                <Link to={`/projects/${project.id}`} className="mt-0.5 block truncate font-medium hover:underline">{project.name}</Link></>}
               {inv.billType !== 'nongst' && inv.placeOfSupply && <div className="text-sm text-muted-foreground">Place of supply: {stateName(inv.placeOfSupply)}</div>}
             </div>
           </CardContent>

@@ -132,7 +132,7 @@ export function Stat({ label, value, note, to, icon: Icon }) {
   const inner = (
     <>
       <span className="flex items-center gap-2 text-sm text-muted-foreground">{Icon && <Icon className="size-4" />}{label}</span>
-      <span className="num mt-2 text-[1.65rem] font-semibold leading-none tracking-tight">{formatINR(value, { decimals: false })}</span>
+      <span className="num font-display mt-2 text-[1.65rem] font-semibold leading-none tracking-tight">{formatINR(value, { decimals: false })}</span>
       {note && <span className="mt-2 text-xs text-muted-foreground">{note}</span>}
     </>
   );

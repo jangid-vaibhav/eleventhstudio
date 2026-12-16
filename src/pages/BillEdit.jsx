@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, X, FileText, ReceiptText, FileMinus } from 'lucide-react';
+import { Plus, X, FileText, ReceiptText } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
-import { live, byId, withTotals, suggestNumber, defaultBillTypeFor, defaultPlaceOfSupply, isDuplicateNumber, BILL_TYPES } from '../lib/model.js';
+import { live, byId, withTotals, suggestNumber, defaultBillTypeFor, defaultPlaceOfSupply, isDuplicateNumber } from '../lib/model.js';
 import { STATES, stateName } from '../lib/gst.js';
 import { todayIST } from '../lib/fy.js';
 import { formatINR, amountInWords } from '../lib/money.js';
@@ -13,9 +13,9 @@ import { ClientForm, ProjectForm } from './ClientForm.jsx';
 const blankItem = (b) => ({ description: 'Professional fees', sac: b.defaultSac || '998391', qty: 1, rate: 0 });
 
 const TYPE_HELP = {
-  proforma: 'A payment request with GST shown. When the client pays, tap "Payment received" and it becomes a tax invoice.',
-  tax: 'A GST tax invoice with your GSTIN.',
-  nongst: 'For bills dated before your GST registration. No GST is added.',
+  proforma: 'Ask for payment first. GST is shown, but you pay it only once the client pays: then tap "Payment received" and it becomes a GST invoice.',
+  tax: 'A GST invoice. GST is added to your fee.',
+  nongst: 'No GST is added, because this date is before your GST registration.',
 };
 
 export default function BillEdit() {
@@ -41,7 +41,7 @@ export default function BillEdit() {
     const clientId = params.get('client') || '';
     const projectId = params.get('project') || '';
     return {
-      billType: params.get('type') || 'proforma', date, clientId, projectId, number: '', numberTouched: false,
+      billType: params.get('type') === 'proforma' && b.gstin ? 'proforma' : defaultBillTypeFor(date, b), date, clientId, projectId, number: '', numberTouched: false,
       placeOfSupply: defaultPlaceOfSupply(data, clientId, projectId) || b.stateCode,
       gstRate: Number(b.defaultGstRate ?? 18), items: [blankItem(b)], notes: '', reference: '',
     };
@@ -58,9 +58,10 @@ export default function BillEdit() {
   const projects = live(data.projects).filter((p) => p.clientId === f.clientId);
   const calc = useMemo(() => withTotals({ ...f, gstRate: f.billType === 'nongst' ? 0 : f.gstRate }, b), [f, b]);
   const t = calc.totals;
-  const typeHint = f.billType !== 'proforma' && defaultBillTypeFor(f.date, b) !== f.billType
-    ? (f.billType === 'tax' ? 'This date is before your GST registration. Bills from then are usually non-GST.' : 'This date is after your GST registration. This should usually be a tax invoice.')
-    : '';
+  const isRequest = f.billType === 'proforma';
+  // An invoice is a GST invoice or a plain one by itself: it depends on the date and your GST registration
+  const autoType = (date) => defaultBillTypeFor(date, b);
+  const setDate = (date) => setF((x) => ({ ...x, date, billType: x.billType === 'proforma' || x.imported ? x.billType : autoType(date) }));
 
   // `rec` is passed for a client/project just created here, which `data` may not include yet
   const withRec = (key, rec) => (rec ? { ...data, [key]: [...data[key].filter((r) => r.id !== rec.id), rec] } : data);
@@ -91,12 +92,11 @@ export default function BillEdit() {
     <Page title={existing ? `Edit ${existing.number}` : copyFrom ? `Copy of ${copyFrom.number}` : 'New bill'} back={existing ? `/invoices/${existing.id}` : '/bills'} wide>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="min-w-0">
-          {(!existing || existing.billType !== 'proforma') && (
-            <Tabs value={f.billType} onChange={(v) => setF((x) => ({ ...x, billType: v }))} className="mb-2"
-              options={[['proforma', 'Proforma', FileText], ['tax', 'Tax invoice', ReceiptText], ['nongst', 'Non-GST', FileMinus]]} />
+          {!existing && b.gstin && (
+            <Tabs value={isRequest ? 'request' : 'invoice'} onChange={(v) => setF((x) => ({ ...x, billType: v === 'request' ? 'proforma' : autoType(x.date) }))} className="mb-2"
+              options={[['invoice', 'Invoice', ReceiptText], ['request', 'Payment request', FileText]]} />
           )}
           <p className="mb-5 text-sm text-muted-foreground">{TYPE_HELP[f.billType]}</p>
-          {typeHint && <Notice tone="warn">{typeHint}</Notice>}
 
           <Card className="mb-6 py-5"><CardContent>
             <Grid>
@@ -104,8 +104,8 @@ export default function BillEdit() {
                 options={[...clients.map((c) => [c.id, c.name]), ['__new', '+ Add a new client']]} />
               <Select label="Project" value={f.projectId} onChange={(v) => (v === '__new' ? setAdding('project') : pickProject(v))} placeholder={f.clientId ? 'No project' : 'Choose the client first'}
                 options={f.clientId ? [...projects.map((p) => [p.id, p.name]), ['__new', '+ Add a new project']] : []} disabled={!f.clientId} />
-              <Text label="Date" type="date" value={f.date} onChange={set('date')} />
-              <Text label={`${BILL_TYPES[f.billType]} number`} value={f.number} onChange={(v) => setF((x) => ({ ...x, number: v, numberTouched: true }))} hint={f.numberTouched ? '' : 'Next number in the series'} />
+              <Text label="Date" type="date" value={f.date} onChange={setDate} />
+              <Text label="Number" value={f.number} onChange={(v) => setF((x) => ({ ...x, number: v, numberTouched: true }))} hint={f.numberTouched ? '' : 'Next number in the series'} />
               {f.billType !== 'nongst' && <>
                 <Select label="Place of supply" value={f.placeOfSupply} onChange={set('placeOfSupply')} placeholder="Choose the state" options={STATES.map(([c, n]) => [c, `${n} (${c})`])}
                   hint={!f.placeOfSupply || !b.stateCode ? '' : calc.taxType === 'intra' ? 'Same state as you, so CGST + SGST' : 'Other state, so IGST'} />

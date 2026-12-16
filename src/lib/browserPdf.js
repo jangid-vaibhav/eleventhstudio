@@ -1,13 +1,30 @@
-// Builds PDFs in the browser. pdfmake is loaded only when first needed (keeps the app fast).
+// Builds PDFs in the browser. pdfmake and the fonts (Mulish, Anek Latin from public/fonts)
+// are loaded only when the first PDF is made, which keeps the app fast.
+import { PDF_FONTS } from './pdfDocs.js';
+
 let pdfMakePromise;
+function toBase64(buf) {
+  let bin = '';
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 function loadPdfMake() {
   if (!pdfMakePromise) {
-    pdfMakePromise = Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')]).then(([pm, fonts]) => {
+    pdfMakePromise = (async () => {
+      const pm = await import('pdfmake/build/pdfmake');
       const pdfMake = pm.default || pm;
-      const vfs = fonts.default || fonts;
-      pdfMake.addVirtualFileSystem(vfs.pdfMake?.vfs || vfs.vfs || vfs);
+      const files = [...new Set(Object.values(PDF_FONTS).flatMap((f) => Object.values(f)))];
+      const vfs = {};
+      await Promise.all(files.map(async (f) => {
+        const res = await fetch(new URL(`fonts/${f}`, document.baseURI));
+        if (!res.ok) throw new Error(`Could not load the font ${f}`);
+        vfs[f] = toBase64(await res.arrayBuffer());
+      }));
+      pdfMake.addVirtualFileSystem(vfs);
+      pdfMake.setFonts(PDF_FONTS);
       return pdfMake;
-    });
+    })().catch((e) => { pdfMakePromise = null; throw e; });
   }
   return pdfMakePromise;
 }

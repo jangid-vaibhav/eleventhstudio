@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { UserPlus, Users, Search } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { live, clientSummary } from '../lib/model.js';
@@ -19,6 +20,11 @@ export default function Clients() {
     .map((c) => ({ c, s: clientSummary(data, c.id) }))
     .sort((a, b) => a.c.name.localeCompare(b.c.name)), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const projectLine = (cid) => {
+    const names = live(data.projects).filter((p) => p.clientId === cid).map((p) => p.name);
+    return names.length ? `${names.length} project${names.length === 1 ? '' : 's'}: ${names.join(', ')}` : '';
+  };
+
   return (
     <Page title="Clients" description={`${all.length} client${all.length === 1 ? '' : 's'}`} actions={<Btn kind="primary" icon={UserPlus} onClick={() => setAdding(true)}>New client</Btn>}>
       {all.length > 5 && (
@@ -28,8 +34,8 @@ export default function Clients() {
         </label>
       )}
       {list.length === 0 ? (
-        <Empty icon={Users} title={q ? 'No client matches' : 'No clients yet'} action={!q && <Btn kind="primary" icon={UserPlus} onClick={() => setAdding(true)}>Add a client</Btn>}>
-          {q ? 'Try part of the name, GSTIN or phone number.' : 'Add the people and companies you work for. Their GSTIN fills in the state for you.'}
+        <Empty icon={Users} title={q ? 'No client matches' : 'No clients yet'} >
+          {q ? 'Try part of the name, GSTIN or phone number.' : 'Add the people and companies you work for. Each client keeps its projects, bills, payments and documents together.'}
         </Empty>
       ) : (
         <List>
@@ -37,12 +43,13 @@ export default function Clients() {
             <Row key={c.id} to={`/clients/${c.id}`}
               icon={() => <span className="text-xs font-semibold text-muted-foreground">{initials(c.name) || '?'}</span>}
               title={c.name}
-              sub={[c.gstin ? 'GST registered' : 'No GSTIN', stateName(c.stateCode)].filter(Boolean).join(', ')}
+              sub={projectLine(c.id) || [c.gstin ? 'GST registered' : '', stateName(c.stateCode)].filter(Boolean).join(', ')}
               right={s.due > 0 ? <Amount value={s.due} className="font-medium text-brand-ink" /> : <span className="text-sm text-muted-foreground">Nothing due</span>}
               rightSub={s.due > 0 ? 'due' : ''} />
           ))}
         </List>
       )}
+      <p className="mt-4 text-sm text-muted-foreground"><Link to="/records" className="underline-offset-4 hover:text-foreground hover:underline">All documents</Link></p>
       {adding && <ClientForm onClose={() => setAdding(false)} />}
     </Page>
   );

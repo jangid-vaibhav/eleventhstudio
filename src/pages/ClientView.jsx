@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { FilePlus2, IndianRupee, FileDown, Pencil, FolderPlus, Phone, Mail, MapPin, ReceiptText, Archive, FolderOpen, Hash } from 'lucide-react';
+import { FilePlus2, IndianRupee, FileDown, Pencil, FolderPlus, Phone, Mail, MapPin, ReceiptText, FileText, FolderOpen, Hash, Paperclip } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { byId, live, clientSummary, projectSummary, invoiceStatus } from '../lib/model.js';
 import { formatDate, todayIST, fyStartYear, fyRange } from '../lib/fy.js';
@@ -12,6 +12,7 @@ import { pdfBlob, downloadBlob } from '../lib/browserPdf.js';
 import { Page, Btn, Row, List, Amount, Status, Stat, Empty, Text, Sheet, Section, Grid, toast } from '../components/ui.jsx';
 import { ClientForm, ProjectForm } from './ClientForm.jsx';
 import PaymentForm from './PaymentForm.jsx';
+import { RecordForm } from './Records.jsx';
 
 export function StatementButton({ client, big }) {
   const { data } = useStore();
@@ -100,7 +101,9 @@ export default function ClientView() {
 
       <Section title="Bills">
         {bills.length === 0 ? <Empty icon={ReceiptText}>No bills yet.</Empty> : (
-          <List>{bills.map((i) => <Row key={i.id} to={`/invoices/${i.id}`} title={i.number} sub={formatDate(i.date)} right={<Amount value={i.totals.total} />} rightSub={<Status status={invoiceStatus(data, i)} />} />)}</List>
+          <List>{bills.filter((i) => !i.convertedTo).map((i) => <Row key={i.id} to={`/invoices/${i.id}`} title={i.number}
+            sub={[formatDate(i.date), byId(data.projects, i.projectId)?.name, i.billType === 'proforma' ? 'Payment request' : i.imported ? 'Old bill' : ''].filter(Boolean).join(' · ')}
+            right={<Amount value={i.totals.total} />} rightSub={<Status status={invoiceStatus(data, i)} />} />)}</List>
         )}
       </Section>
 
@@ -114,15 +117,16 @@ export default function ClientView() {
         )}
       </Section>
 
-      {records.length > 0 && (
-        <Section title="Old records">
-          <List>{records.map((r) => <Row key={r.id} to={`/records/${r.id}`} icon={Archive} title={r.title} sub={[r.kind, r.year].filter(Boolean).join(', ')} />)}</List>
-        </Section>
-      )}
+      <Section title="Documents" action={<Btn kind="ghost" size="sm" icon={Paperclip} onClick={() => setSheet({ k: 'doc' })}>Add</Btn>}>
+        {records.length === 0 ? <Empty icon={FileText}>Agreements, drawings, handover and completion papers for this client. All searchable.</Empty> : (
+          <List>{records.map((r) => <Row key={r.id} to={`/records/${r.id}`} icon={FileText} title={r.title} sub={[r.projectName, r.kind, r.year].filter(Boolean).join(' · ')} />)}</List>
+        )}
+      </Section>
       {c.notes && <Section title="Notes"><p className="whitespace-pre-line text-sm">{c.notes}</p></Section>}
 
       {sheet?.k === 'client' && <ClientForm client={c} onClose={() => setSheet(null)} />}
       {sheet?.k === 'project' && <ProjectForm clientId={id} onClose={() => setSheet(null)} />}
+      {sheet?.k === 'doc' && <RecordForm defaults={{ clientId: id }} onClose={() => setSheet(null)} />}
       {sheet?.k === 'pay' && <PaymentForm clientId={id} existing={sheet.existing} onClose={() => setSheet(null)} />}
     </Page>
   );

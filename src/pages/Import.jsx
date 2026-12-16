@@ -54,7 +54,7 @@ export default function Import() {
           toast(`${file.name}: please open it in Excel and “Save as” .xlsx, then upload again.`, true);
           continue;
         } else {
-          toast(`${file.name}: this file type can't be read here. Add it under Old records instead.`, true);
+          toast(`${file.name}: this file type can't be read here. Add it as a document on the client's page instead.`, true);
           continue;
         }
         newFiles.push({ file, text });
@@ -105,7 +105,7 @@ export default function Import() {
       const rid = newId('rec_');
       const entry = await keepFile(f.file, { collection: 'records', recordId: rid, folder: ['Imports'] });
       const yr = chosen.find((d) => d.source === i)?.date?.slice(0, 4) || '';
-      out.records.push({ id: rid, title: f.file.name, kind: 'Old invoice book / register', year: yr, text: f.text.slice(0, 200000), files: [entry], notes: 'Uploaded with “Import old bills”.', createdAt: ts });
+      out.records.push({ id: rid, title: f.file.name, kind: 'Old invoice book / register', year: yr, text: f.text.slice(0, 200000), files: [entry], notes: 'Original of an imported old bill.', createdAt: ts });
       recordFor[i] = rid;
     }
 
@@ -152,10 +152,10 @@ export default function Import() {
   const included = drafts.filter((d) => d.include);
 
   return (
-    <Page title="Import old bills" description="PDFs, photos, or an Excel/CSV list. You check every row before anything is saved, and the original invoice numbers are kept.">
+    <Page title="Import old bills" back="/bills" description="Drop old bills as PDFs or photos, or an Excel/CSV list. You check each one before it is saved. They then show under Bills with their original number and the original file.">
       {done && (
         <Notice action={<Btn size="sm" to="/bills">See bills</Btn>}>
-          Saved {done.bills} bill{done.bills === 1 ? '' : 's'}{done.clients ? `, ${done.clients} new client${done.clients === 1 ? '' : 's'}` : ''}{done.payments ? ` and ${done.payments} payment${done.payments === 1 ? '' : 's'}` : ''}. The original files are under Old records.
+          Saved {done.bills} bill{done.bills === 1 ? '' : 's'}{done.clients ? `, ${done.clients} new client${done.clients === 1 ? '' : 's'}` : ''}{done.payments ? ` and ${done.payments} payment${done.payments === 1 ? '' : 's'}` : ''}. Each one opens with its original file.
         </Notice>
       )}
       <DropZone onFiles={readFiles} accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.csv,image/*,application/pdf" hint="PDF, photo, Excel (.xlsx) or CSV" />
@@ -224,7 +224,7 @@ export default function Import() {
           </div>
         </>
       )}
-      <p className="mt-8 text-sm text-muted-foreground">Have project notes, handover papers or other old files? Put them in <Link to="/records" className="underline underline-offset-4 hover:text-foreground">Old records</Link> so they become searchable.</p>
+      <p className="mt-8 text-sm text-muted-foreground">Handover papers, agreements or other files that are not bills? Add them under Documents on the client's page, where they stay searchable.</p>
     </Page>
   );
 }

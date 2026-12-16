@@ -1,8 +1,8 @@
-// Light / dark / follow the device. The first paint is handled by the script in index.html.
+// Light (default) / dark / follow the device. The first paint is handled by the script in index.html.
 const KEY = 'sb.theme';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
-export const getTheme = () => localStorage.getItem(KEY) || 'system';
+export const getTheme = () => localStorage.getItem(KEY) || 'light';
 
 export function applyTheme(choice = getTheme()) {
   const dark = choice === 'dark' || (choice === 'system' && media().matches);
@@ -12,7 +12,7 @@ export function applyTheme(choice = getTheme()) {
 }
 
 export function setTheme(choice) {
-  if (choice === 'system') localStorage.removeItem(KEY);
+  if (choice === 'light') localStorage.removeItem(KEY); // light is the default
   else localStorage.setItem(KEY, choice);
   applyTheme(choice);
 }
