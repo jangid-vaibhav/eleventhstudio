@@ -5,7 +5,7 @@ import * as local from './localdb.js';
 import * as drive from './drive.js';
 import { fyStartYear, fyLabel, monthName } from './fy.js';
 import { invoiceDoc, pdfFileName } from './pdfDocs.js';
-import { pdfBlob } from './browserPdf.js';
+import { pdfBlob, withBrandLogo } from './browserPdf.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -60,7 +60,7 @@ export function StoreProvider({ children }) {
         if (job.kind === 'invoicePdf') {
           const inv = byId(d.invoices, job.invoiceId);
           if (inv) {
-            const blob = await pdfBlob(invoiceDoc(inv, d));
+            const blob = await pdfBlob(invoiceDoc(inv, await withBrandLogo(d)));
             const name = pdfFileName(inv, d);
             let res;
             if (inv.pdfFileId) {

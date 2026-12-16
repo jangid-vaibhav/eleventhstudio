@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import {
+  IndianRupee, Download, Share2, Ellipsis, Pencil, Copy, MessageCircle, CloudUpload, ExternalLink, Ban, Trash2, Eye,
+} from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { byId, live, invoiceStatus, paidOnInvoice, invoiceBalance, BILL_TYPES } from '../lib/model.js';
 import { formatDate } from '../lib/fy.js';
 import { formatINR, amountInWords } from '../lib/money.js';
 import { stateName } from '../lib/gst.js';
 import { invoiceDoc, pdfFileName } from '../lib/pdfDocs.js';
-import { pdfBlob, downloadBlob, openBlob } from '../lib/browserPdf.js';
+import { pdfBlob, downloadBlob, openBlob, withBrandLogo, shareFile, whatsappLink } from '../lib/browserPdf.js';
 import { driveViewUrl } from '../lib/drive.js';
-import { Page, Btn, Status, Row, Amount, toast } from '../components/ui.jsx';
+import { Page, Btn, Button, Status, Row, List, Amount, Notice, Section, Totals, Card, CardContent, toast } from '../components/ui.jsx';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../components/ui/dropdown-menu.jsx';
 import PaymentForm from './PaymentForm.jsx';
 
 export default function BillView() {
@@ -16,6 +20,7 @@ export default function BillView() {
   const nav = useNavigate();
   const { data, save, remove, queuePdf, sync } = useStore();
   const [pay, setPay] = useState(null);
+  const [busy, setBusy] = useState(false);
   const inv = byId(data.invoices, id);
   if (!inv) return <Page title="Bill not found" back="/bills" />;
   const client = byId(data.clients, inv.clientId);
@@ -23,92 +28,130 @@ export default function BillView() {
   const st = invoiceStatus(data, inv);
   const pays = live(data.payments).filter((p) => p.invoiceId === inv.id).sort((a, b) => (a.date < b.date ? -1 : 1));
   const t = inv.totals;
+  const balance = inv.billType === 'proforma' ? t.total : invoiceBalance(data, inv);
   const madeFrom = inv.fromProforma && byId(data.invoices, inv.fromProforma);
   const madeInto = inv.convertedTo && byId(data.invoices, inv.convertedTo);
+  const canPay = !inv.cancelled && ((inv.billType === 'proforma' && !inv.convertedTo) || (inv.billType !== 'proforma' && balance > 0));
+  const canDelete = (inv.billType === 'proforma' || inv.imported) && pays.length === 0 && !inv.convertedTo;
 
-  async function pdf(open) {
+  async function makePdf() {
+    return pdfBlob(invoiceDoc(inv, await withBrandLogo(data)));
+  }
+  async function pdf(mode) {
+    setBusy(true);
     try {
-      const blob = await pdfBlob(invoiceDoc(inv, data));
-      if (open) openBlob(blob); else downloadBlob(blob, pdfFileName(inv, data));
-    } catch (e) { toast('Could not make the PDF: ' + e.message, true); }
+      const blob = await makePdf();
+      if (mode === 'open') openBlob(blob);
+      else if (mode === 'share') {
+        if (!(await shareFile(blob, pdfFileName(inv, data), `${BILL_TYPES[inv.billType]} ${inv.number}`))) {
+          downloadBlob(blob, pdfFileName(inv, data));
+          toast('Sharing is not available here, so the PDF was downloaded instead');
+        }
+      } else downloadBlob(blob, pdfFileName(inv, data));
+    } catch (e) { toast(`Could not make the PDF: ${e.message}`, true); } finally { setBusy(false); }
+  }
+  function remind() {
+    const b = data.business;
+    const text = `Hello ${client?.contactPerson || client?.name || ''},\n\nA gentle reminder about ${inv.billType === 'proforma' ? 'proforma invoice' : 'invoice'} ${inv.number} dated ${formatDate(inv.date)}${project ? ` for ${project.name}` : ''}. Amount due: ${formatINR(balance)}.`
+      + (b.bank?.upi ? `\n\nUPI: ${b.bank.upi}` : '')
+      + (b.bank?.accountNumber ? `\nBank: ${b.bank.accountName || b.name}, A/c ${b.bank.accountNumber}, IFSC ${b.bank.ifsc}` : '')
+      + `\n\nThank you,\n${b.name}`;
+    window.open(whatsappLink(client?.phone, text), '_blank', 'noopener');
   }
 
   return (
-    <Page title={inv.number} back="/bills" actions={<Status status={st} />}>
-      <p className="muted" style={{ marginTop: '-.75rem' }}>{BILL_TYPES[inv.billType]} · {formatDate(inv.date)}{inv.imported ? ' · imported' : ''}</p>
-
-      <div className="actions">
-        {inv.billType === 'proforma' && !inv.convertedTo && !inv.cancelled && (
-          <Btn kind="accent" className="btn-big" onClick={() => setPay({ proforma: inv })}>Payment received</Btn>
-        )}
-        {inv.billType !== 'proforma' && !inv.cancelled && invoiceBalance(data, inv) > 0 && (
-          <Btn kind="accent" className="btn-big" onClick={() => setPay({ invoiceId: inv.id })}>Payment received</Btn>
-        )}
-        <Btn kind="primary" className="btn-big" onClick={() => pdf(false)}>Download PDF</Btn>
-        <Btn onClick={() => pdf(true)}>Preview</Btn>
+    <Page title={inv.number} back="/bills"
+      description={<span className="flex flex-wrap items-center gap-2"><Status status={st} />{BILL_TYPES[inv.billType]}, {formatDate(inv.date)}{inv.imported ? ', imported' : ''}</span>}
+      actions={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><Ellipsis /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {!inv.convertedTo && <DropdownMenuItem onSelect={() => nav(`/invoices/${inv.id}/edit`)}><Pencil />Edit</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => nav(`/bills/new?copy=${inv.id}`)}><Copy />Make a copy</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => pdf('open')}><Eye />Preview PDF</DropdownMenuItem>
+            {canPay && <DropdownMenuItem onSelect={remind}><MessageCircle />Send reminder on WhatsApp</DropdownMenuItem>}
+            {sync.signedIn && <DropdownMenuItem onSelect={() => { queuePdf(inv.id); toast('PDF will be saved to Google Drive'); }}><CloudUpload />Save PDF to Drive</DropdownMenuItem>}
+            {inv.pdfFileId && <DropdownMenuItem onSelect={() => window.open(driveViewUrl(inv.pdfFileId), '_blank', 'noopener')}><ExternalLink />Open in Google Drive</DropdownMenuItem>}
+            {(!inv.cancelled && inv.billType !== 'proforma') || canDelete ? <DropdownMenuSeparator /> : null}
+            {!inv.cancelled && inv.billType !== 'proforma' && (
+              <DropdownMenuItem variant="destructive" onSelect={async () => {
+                if (window.confirm(`Cancel ${inv.number}?\n\nThe number stays used (GST rules) and the amount stops counting.`)) { await save('invoices', { ...inv, cancelled: true }); toast('Bill cancelled'); }
+              }}><Ban />Cancel bill</DropdownMenuItem>
+            )}
+            {canDelete && (
+              <DropdownMenuItem variant="destructive" onSelect={async () => { if (window.confirm(`Delete ${inv.number}?`)) { await remove('invoices', inv.id); toast('Bill deleted'); nav('/bills'); } }}><Trash2 />Delete</DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }>
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {canPay && <Btn kind="accent" big icon={IndianRupee} className="col-span-2 sm:col-span-1" onClick={() => setPay(inv.billType === 'proforma' ? { proforma: inv } : { invoiceId: inv.id })}>Payment received</Btn>}
+        <Btn kind={canPay ? 'secondary' : 'primary'} big icon={Download} onClick={() => pdf('download')} disabled={busy}>Download PDF</Btn>
+        <Btn kind="secondary" big icon={Share2} onClick={() => pdf('share')} disabled={busy}>Share</Btn>
       </div>
 
-      {madeInto && <div className="notice">Paid – tax invoice <Link to={`/invoices/${madeInto.id}`}>{madeInto.number}</Link> was made from this proforma.</div>}
-      {madeFrom && <div className="notice">Made from proforma <Link to={`/invoices/${madeFrom.id}`}>{madeFrom.number}</Link>.</div>}
-      {inv.cancelled && <div className="notice warn">This bill is cancelled. It is kept for your records and shows in the GST report as cancelled.</div>}
+      {madeInto && <Notice action={<Btn size="sm" to={`/invoices/${madeInto.id}`}>Open</Btn>}>Paid. Tax invoice {madeInto.number} was made from this proforma.</Notice>}
+      {madeFrom && <Notice action={<Btn size="sm" to={`/invoices/${madeFrom.id}`}>Open</Btn>}>Made from proforma {madeFrom.number}.</Notice>}
+      {inv.cancelled && <Notice tone="warn">This bill is cancelled. It is kept for your records and counted as cancelled in the GST report.</Notice>}
 
-      <div className="card">
-        <div className="grid2">
-          <div>
-            <span className="small muted">Client</span>
-            <p><Link to={`/clients/${inv.clientId}`}><strong>{client?.name || inv.clientName}</strong></Link><br />
-              {client?.gstin && <span className="small">GSTIN {client.gstin}</span>}</p>
-          </div>
-          <div>
-            <span className="small muted">Project</span>
-            <p>{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : '—'}</p>
-          </div>
-        </div>
-        {(inv.items || []).map((it, i) => (
-          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '.4rem 0', borderTop: '1px solid var(--line)' }}>
-            <span>{it.description}{Number(it.qty) !== 1 && <span className="muted small"> · {it.qty} × {formatINR(it.rate)}</span>}</span>
-            <Amount value={it.amount} />
-          </div>
-        ))}
-        <dl className="kv" style={{ marginTop: '.75rem' }}>
-          <dt>{inv.billType === 'nongst' ? 'Amount' : 'Taxable value'}</dt><dd>{formatINR(t.taxable)}</dd>
-          {t.cgst > 0 && <><dt>CGST @ {inv.gstRate / 2}%</dt><dd>{formatINR(t.cgst)}</dd></>}
-          {t.sgst > 0 && <><dt>SGST @ {inv.gstRate / 2}%</dt><dd>{formatINR(t.sgst)}</dd></>}
-          {t.igst > 0 && <><dt>IGST @ {inv.gstRate}%</dt><dd>{formatINR(t.igst)}</dd></>}
-          {t.roundOff !== 0 && <><dt>Round off</dt><dd>{formatINR(t.roundOff)}</dd></>}
-          <dt className="total">Total</dt><dd className="total">{formatINR(t.total)}</dd>
-          {inv.billType !== 'proforma' && <><dt>Received</dt><dd>{formatINR(paidOnInvoice(data, inv.id))}</dd>
-            <dt>Still due</dt><dd className={invoiceBalance(data, inv) ? 'due' : ''}>{formatINR(invoiceBalance(data, inv))}</dd></>}
-        </dl>
-        <p className="small muted" style={{ marginTop: '.5rem' }}>{amountInWords(t.total)}{inv.placeOfSupply && inv.billType !== 'nongst' ? ` · Place of supply: ${stateName(inv.placeOfSupply)}` : ''}</p>
-        {inv.notes && <p className="small">{inv.notes}</p>}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <Card className="gap-0 py-0">
+          <CardContent className="grid gap-4 border-b py-5 sm:grid-cols-2">
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Billed to</div>
+              <Link to={`/clients/${inv.clientId}`} className="mt-0.5 block truncate font-medium hover:underline">{client?.name || inv.clientName}</Link>
+              {client?.gstin && <div className="num text-sm text-muted-foreground">GSTIN {client.gstin}</div>}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Project</div>
+              {project ? <Link to={`/projects/${project.id}`} className="mt-0.5 block truncate font-medium hover:underline">{project.name}</Link> : <div className="mt-0.5 text-muted-foreground">None</div>}
+              {inv.billType !== 'nongst' && inv.placeOfSupply && <div className="text-sm text-muted-foreground">Place of supply: {stateName(inv.placeOfSupply)}</div>}
+            </div>
+          </CardContent>
+          <CardContent className="py-2">
+            {(inv.items || []).map((it, i) => (
+              <div key={i} className="flex items-start justify-between gap-4 border-b py-3 last:border-0">
+                <div className="min-w-0">
+                  <div>{it.description}</div>
+                  <div className="text-xs text-muted-foreground">{it.sac ? `SAC ${it.sac}` : ''}{Number(it.qty) !== 1 ? `${it.sac ? ', ' : ''}${it.qty} × ${formatINR(it.rate)}` : ''}</div>
+                </div>
+                <Amount value={it.amount} />
+              </div>
+            ))}
+          </CardContent>
+          {inv.notes && <CardContent className="border-t py-4 text-sm text-muted-foreground">{inv.notes}</CardContent>}
+        </Card>
+
+        <Card className="gap-0 py-5"><CardContent>
+          <Totals
+            rows={[
+              [inv.billType === 'nongst' ? 'Amount' : 'Taxable value', formatINR(t.taxable)],
+              ...(t.cgst ? [[`CGST ${inv.gstRate / 2}%`, formatINR(t.cgst)]] : []),
+              ...(t.sgst ? [[`SGST ${inv.gstRate / 2}%`, formatINR(t.sgst)]] : []),
+              ...(t.igst ? [[`IGST ${inv.gstRate}%`, formatINR(t.igst)]] : []),
+              ...(t.roundOff ? [['Round off', formatINR(t.roundOff)]] : []),
+            ]}
+            total={formatINR(t.total)} words={amountInWords(t.total)} />
+          {inv.billType !== 'proforma' && (
+            <dl className="num mt-4 grid grid-cols-[1fr_auto] gap-y-1.5 border-t pt-4 text-sm">
+              <dt className="text-muted-foreground">Received</dt><dd className="text-right">{formatINR(paidOnInvoice(data, inv.id))}</dd>
+              <dt className="font-medium">Still due</dt><dd className={`text-right font-semibold ${balance ? 'text-brand-ink' : 'text-paid'}`}>{formatINR(balance)}</dd>
+            </dl>
+          )}
+        </CardContent></Card>
       </div>
 
       {pays.length > 0 && (
-        <>
-          <h3>Payments</h3>
-          <div className="list">
+        <Section title="Payments">
+          <List>
             {pays.map((p) => (
-              <Row key={p.id} onClick={() => setPay({ existing: p })} title={formatINR(p.amount)} sub={`${formatDate(p.date)} · ${p.mode}${p.reference ? ' · ' + p.reference : ''}`}
-                right={p.tds ? <span className="small muted">+ {formatINR(p.tds)} TDS</span> : null} />
+              <Row key={p.id} icon={IndianRupee} onClick={() => setPay({ existing: p })} title={formatINR(p.amount)}
+                sub={`${formatDate(p.date)}, ${p.mode}${p.reference ? `, ${p.reference}` : ''}`}
+                right={p.tds ? <span className="text-sm text-muted-foreground">+ {formatINR(p.tds)} TDS</span> : null} />
             ))}
-          </div>
-        </>
+          </List>
+        </Section>
       )}
-
-      <div className="actions" style={{ marginTop: '2rem' }}>
-        {!inv.convertedTo && <Btn to={`/invoices/${inv.id}/edit`}>Edit</Btn>}
-        {inv.pdfFileId && <Btn onClick={() => window.open(driveViewUrl(inv.pdfFileId), '_blank', 'noopener')}>Open in Drive</Btn>}
-        {sync.signedIn && <Btn kind="ghost" onClick={() => { queuePdf(inv.id); toast('PDF will be saved to Google Drive'); }}>Save PDF to Drive</Btn>}
-        {!inv.cancelled && inv.billType !== 'proforma' && (
-          <Btn kind="ghost" className="btn-danger" onClick={async () => {
-            if (window.confirm(`Cancel ${inv.number}? The number stays used (GST rules), the amount stops counting.`)) { await save('invoices', { ...inv, cancelled: true }); toast('Bill cancelled'); }
-          }}>Cancel bill</Btn>
-        )}
-        {(inv.billType === 'proforma' || inv.imported) && pays.length === 0 && !inv.convertedTo && (
-          <Btn kind="ghost" className="btn-danger" onClick={async () => { if (window.confirm(`Delete ${inv.number}?`)) { await remove('invoices', inv.id); nav('/bills'); } }}>Delete</Btn>
-        )}
-      </div>
 
       {pay && <PaymentForm onClose={() => setPay(null)} {...pay} />}
     </Page>

@@ -42,6 +42,7 @@ export function defaultBusiness() {
     invoicePrefix: '11S',
     proformaPrefix: 'PI',
     roundToRupee: true,
+    showUpiQr: true,
     bank: { accountName: '', accountNumber: '', ifsc: '', bankName: '', branch: '', upi: '' },
     terms: 'Payment due within 15 days of the invoice date.\nPlease quote the invoice number when paying.',
     logo: '',

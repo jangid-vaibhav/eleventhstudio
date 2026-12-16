@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { LogIn, KeyRound } from 'lucide-react';
 import * as drive from '../lib/drive.js';
 import { emailAllowed, hasPin, checkPin, markUnlocked, allowedHashes } from '../lib/lock.js';
+import { Button } from '../components/ui/button.jsx';
+import { Input } from '../components/ui/input.jsx';
+import { Toaster } from 'sonner';
 
-/**
- * First screen. Sign in with Google (only allowed emails get in). If offline and a PIN is set on this device, the PIN works too.
- * If no Google Client ID has been set up yet, the owner can continue to Settings to finish setup.
- */
+/** First screen: Google sign-in (only allowed emails), or the offline PIN on this device. */
 export default function LockScreen({ onUnlock }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,7 @@ export default function LockScreen({ onUnlock }) {
       const email = drive.signedInEmail();
       if (!(await emailAllowed(email))) {
         drive.signOut();
-        setErr(`${email || 'This account'} does not have access to 11 Studio Billing.`);
+        setErr(`${email || 'This account'} doesn't have access to 11 Studio Billing. Sign in with the studio's Google account.`);
         return;
       }
       markUnlocked();
@@ -34,35 +35,42 @@ export default function LockScreen({ onUnlock }) {
 
   async function usePin(e) {
     e.preventDefault();
-    if (await checkPin(pin)) { markUnlocked(); onUnlock(); } else setErr('Wrong PIN.');
+    if (await checkPin(pin)) { markUnlocked(); onUnlock(); } else setErr('That PIN is not right. Try again.');
   }
 
   return (
-    <div className="lock">
-      <div className="lock-box">
-        <h1>11 Studio</h1>
-        <p className="muted">Billing</p>
-        {configured ? (
-          <button type="button" className="btn btn-primary btn-big" onClick={google} disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in with Google'}
-          </button>
-        ) : (
-          <>
-            <p className="small muted" style={{ marginTop: '1.5rem' }}>Google sign-in is not set up yet. You can start on this device and connect Google Drive later in Settings.</p>
-            {!allowedHashes().length && (
-              <button type="button" className="btn btn-primary btn-big" onClick={() => { markUnlocked(); onUnlock(); }}>Start on this device</button>
+    <main className="grid min-h-dvh place-items-center bg-muted/40 px-5 py-10">
+      <div className="w-full max-w-sm">
+        <div className="rounded-2xl border bg-background px-6 pb-7 pt-8 text-center shadow-sm">
+          <img src="logo.png" alt="11 Studio" className="mx-auto size-20" width="80" height="80" />
+          <h1 className="mt-5 text-xl font-semibold tracking-tight">11 Studio Billing</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Bills, payments and records for the studio.</p>
+
+          <div className="mt-7 space-y-3">
+            {configured ? (
+              <Button size="lg" className="w-full" onClick={google} disabled={busy}><LogIn />{busy ? 'Signing in…' : 'Sign in with Google'}</Button>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">Google sign-in isn't set up yet. You can use the app on this device and connect Google Drive later in Settings.</p>
+                {!allowedHashes().length && <Button size="lg" className="w-full" onClick={() => { markUnlocked(); onUnlock(); }}>Open on this device</Button>}
+              </>
             )}
-          </>
-        )}
-        {hasPin() && (
-          <form onSubmit={usePin} style={{ marginTop: '1.5rem' }}>
-            <p className="small muted">Offline? Use your PIN</p>
-            <input type="password" inputMode="numeric" autoComplete="off" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} aria-label="PIN" style={{ textAlign: 'center' }} />
-            <button type="submit" className="btn">Unlock</button>
-          </form>
-        )}
-        {err && <p className="field-error" style={{ marginTop: '1rem' }}>{err}</p>}
+          </div>
+
+          {hasPin() && (
+            <form onSubmit={usePin} className="mt-6 border-t pt-6">
+              <p className="mb-3 text-sm text-muted-foreground">Offline? Open with your PIN.</p>
+              <div className="flex gap-2">
+                <Input type="password" inputMode="numeric" autoComplete="off" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} aria-label="PIN" className="text-center tracking-[0.3em]" />
+                <Button type="submit" variant="outline"><KeyRound />Open</Button>
+              </div>
+            </form>
+          )}
+          {err && <p className="mt-4 text-sm text-destructive" role="alert">{err}</p>}
+        </div>
+        <p className="mt-4 text-center text-xs text-muted-foreground">Your data stays in your own Google Drive.</p>
       </div>
-    </div>
+      <Toaster position="top-center" richColors />
+    </main>
   );
 }

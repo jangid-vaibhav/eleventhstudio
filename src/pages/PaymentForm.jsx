@@ -4,7 +4,8 @@ import { useStore } from '../lib/store.jsx';
 import { live, byId, realBills, invoiceBalance, PAYMENT_MODES, convertProforma, suggestNumber, defaultBillTypeFor, isDuplicateNumber } from '../lib/model.js';
 import { todayIST, formatDate } from '../lib/fy.js';
 import { formatINR } from '../lib/money.js';
-import { Sheet, Btn, Select, Text, Money, Area, toast } from '../components/ui.jsx';
+import { Trash2 } from 'lucide-react';
+import { Sheet, Btn, Select, Text, Money, Area, Notice, Grid, toast } from '../components/ui.jsx';
 
 /**
  * Record a payment. With `proforma` set, it also turns that proforma into a tax invoice.
@@ -58,35 +59,33 @@ export default function PaymentForm({ onClose, clientId: c0 = '', projectId: p0 
       title={proforma ? 'Payment received' : existing ? 'Edit payment' : 'Payment received'}
       onClose={onClose}
       footer={<>
-        {existing && <Btn kind="ghost" className="btn-danger" onClick={async () => { if (window.confirm('Delete this payment?')) { await remove('payments', existing.id); onClose(); } }}>Delete</Btn>}
+        {existing && <Btn kind="danger" icon={Trash2} className="mr-auto" onClick={async () => { if (window.confirm('Delete this payment?')) { await remove('payments', existing.id); onClose(); } }}>Delete</Btn>}
         <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
         <Btn kind="primary" onClick={submit}>{proforma ? 'Save & make tax invoice' : 'Save payment'}</Btn>
       </>}
     >
       {proforma && (
-        <p className="notice">This will make a {newType === 'tax' ? 'tax invoice' : 'bill'} from proforma {proforma.number} for {formatINR(proforma.totals.total)}, dated on the payment day.</p>
+        <Notice>This makes a {newType === 'tax' ? 'tax invoice' : 'bill'} from proforma {proforma.number} for {formatINR(proforma.totals.total)}, dated on the day the money came in.</Notice>
       )}
       {!proforma && (
         <>
           <Select label="Client" value={f.clientId} onChange={(v) => setF((x) => ({ ...x, clientId: v, projectId: '', invoiceId: '' }))} placeholder="Choose…" options={clients.map((c) => [c.id, c.name])} />
-          <div className="grid2">
-            <Select label="Project" value={f.projectId} onChange={set('projectId')} placeholder="—" options={projects.map((p) => [p.id, p.name])} />
-            <Select label="Against bill" value={f.invoiceId} onChange={(v) => {
-              const inv = byId(data.invoices, v);
-              setF((x) => ({ ...x, invoiceId: v, projectId: inv?.projectId || x.projectId, amount: inv && !existing ? invoiceBalance(data, inv) : x.amount }));
-            }} placeholder="Advance / not linked" options={openBills.map((i) => [i.id, `${i.number} · ${formatDate(i.date)} · ${formatINR(invoiceBalance(data, i))} due`])} />
-          </div>
+          <Select label="Against bill" value={f.invoiceId} onChange={(v) => {
+            const inv = byId(data.invoices, v);
+            setF((x) => ({ ...x, invoiceId: v, projectId: inv?.projectId || x.projectId, amount: inv && !existing ? invoiceBalance(data, inv) : x.amount }));
+          }} placeholder={f.clientId ? 'Advance (not for a bill yet)' : 'Choose the client first'} options={openBills.map((i) => [i.id, `${i.number} – ${formatINR(invoiceBalance(data, i), { decimals: false })} due`])} />
+          {projects.length > 0 && <Select label="Project" value={f.projectId} onChange={set('projectId')} placeholder="—" options={projects.map((p) => [p.id, p.name])} />}
         </>
       )}
-      <div className="grid2">
+      <Grid>
         <Text label="Date received" type="date" value={f.date} onChange={set('date')} />
         <Money label="Amount received" value={f.amount} onChange={set('amount')} />
-      </div>
-      <div className="grid2">
+      </Grid>
+      <Grid>
         <Select label="How" value={f.mode} onChange={set('mode')} options={PAYMENT_MODES} />
-        <Text label="Reference" hint="UTR / cheque no. (optional)" value={f.reference} onChange={set('reference')} />
-      </div>
-      <Money label="TDS deducted by client" hint="If the client kept back TDS, enter it – it counts as paid." value={f.tds} onChange={set('tds')} />
+        <Text label="Reference" placeholder="UTR or cheque no." value={f.reference} onChange={set('reference')} />
+      </Grid>
+      <Money label="TDS deducted by client" hint="If the client kept back TDS, enter it here. It counts as paid." value={f.tds} onChange={set('tds')} />
       {proforma && <Text label="Tax invoice number" value={number || suggested} onChange={setNumber} hint="Filled in for you" />}
       <Area label="Note" rows={2} value={f.notes} onChange={set('notes')} />
     </Sheet>

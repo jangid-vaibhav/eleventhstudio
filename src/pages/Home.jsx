@@ -1,9 +1,26 @@
 import { useMemo, useState } from 'react';
+import { FilePlus2, IndianRupee, Hourglass, Landmark, ReceiptText, Cloud, Settings2, PartyPopper } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { dashboard, byId } from '../lib/model.js';
 import { fyLabel, formatDate, todayIST } from '../lib/fy.js';
-import { Page, Btn, Stat, Row, Amount, Empty } from '../components/ui.jsx';
+import { formatINR } from '../lib/money.js';
+import { Page, Btn, Row, List, Amount, Empty, Section, Notice, Badge } from '../components/ui.jsx';
 import PaymentForm from './PaymentForm.jsx';
+
+/** The studio ring: how much of this year's billing has come in. */
+function CollectedRing({ received, billed }) {
+  const pct = billed > 0 ? Math.min(1, received / billed) : 0;
+  const r = 52, c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 120 120" className="size-32 shrink-0 sm:size-36" role="img" aria-label={`${Math.round(pct * 100)}% of this year's bills collected`}>
+      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="9" />
+      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--brand)" strokeWidth="9" strokeLinecap="round"
+        strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 60 60)" style={{ transition: 'stroke-dasharray .6s ease' }} />
+      <text x="60" y="58" textAnchor="middle" className="num" style={{ font: '600 24px var(--font-sans)', fill: 'var(--foreground)' }}>{Math.round(pct * 100)}%</text>
+      <text x="60" y="78" textAnchor="middle" style={{ font: '500 10.5px var(--font-sans)', fill: 'var(--muted-foreground)' }}>collected</text>
+    </svg>
+  );
+}
 
 export default function Home() {
   const { data, sync } = useStore();
@@ -13,57 +30,79 @@ export default function Home() {
   const setupNeeded = !b.address || !b.stateCode;
 
   return (
-    <Page title={b.name || '11 Studio'}>
+    <Page title={b.name || '11 Studio'} description={`Financial year ${fyLabel(db.fy)}`}
+      actions={<div className="hidden gap-2 sm:flex">
+        <Btn kind="secondary" icon={IndianRupee} onClick={() => setPay(true)}>Payment received</Btn>
+        <Btn kind="primary" icon={FilePlus2} to="/bills/new">New bill</Btn>
+      </div>}>
       {setupNeeded && (
-        <div className="notice">
-          <span>Add your address, state and bank details once – they appear on every bill.</span>
-          <Btn to="/settings" kind="primary">Set up</Btn>
-        </div>
+        <Notice action={<Btn kind="primary" size="sm" icon={Settings2} to="/settings">Set up</Btn>}>
+          Add your address, state and bank details once. They print on every bill.
+        </Notice>
       )}
       {!sync.signedIn && !setupNeeded && (
-        <div className="notice">
-          <span>Your data is only on this device. Connect Google Drive to keep it safe.</span>
-          <Btn to="/settings#drive">Connect</Btn>
-        </div>
+        <Notice action={<Btn size="sm" icon={Cloud} to="/settings#drive">Connect</Btn>}>
+          Your data is only on this device. Connect Google Drive to keep it safe.
+        </Notice>
       )}
 
-      <div className="hero-actions">
-        <Btn kind="primary" className="btn-big" to="/bills/new">+ New bill</Btn>
-        <Btn className="btn-big" onClick={() => setPay(true)}>Payment received</Btn>
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:hidden">
+        <Btn kind="primary" big icon={FilePlus2} to="/bills/new">New bill</Btn>
+        <Btn kind="secondary" big icon={IndianRupee} onClick={() => setPay(true)}>Payment</Btn>
       </div>
 
-      <div className="stats">
-        <Stat label={`Received in ${fyLabel(db.fy)}`} value={db.receivedThisFy} note={db.tdsThisFy ? `+ ${(db.tdsThisFy / 100).toLocaleString('en-IN')} TDS` : 'This financial year'} to="/payments" />
-        <Stat label="Still to receive" value={db.totalOutstanding} note={`${db.unpaid.length} bill${db.unpaid.length === 1 ? '' : 's'} not fully paid`} to="/bills?show=unpaid" />
-        <Stat label={`GST billed in ${fyLabel(db.fy)}`} value={db.gstThisFy} note="On tax invoices" to="/reports" />
-      </div>
-
-      <h3>Waiting for payment</h3>
-      {db.unpaid.length === 0 && db.openProformas.length === 0 ? (
-        <Empty>Nothing pending. 🎉</Empty>
-      ) : (
-        <div className="list">
-          {db.openProformas.map((i) => (
-            <Row key={i.id} to={`/invoices/${i.id}`} title={byId(data.clients, i.clientId)?.name || '—'}
-              sub={`Proforma ${i.number} · ${formatDate(i.date)}`} right={<Amount value={i.totals.total} />} rightSub="Proforma" />
-          ))}
-          {db.unpaid.slice(0, 12).map(({ invoice: i, balance }) => (
-            <Row key={i.id} to={`/invoices/${i.id}`} title={byId(data.clients, i.clientId)?.name || i.clientName || '—'}
-              sub={`${i.number} · ${formatDate(i.date)}`} right={<Amount value={balance} className="due" />}
-              rightSub={balance < i.totals.total ? `of ${(i.totals.total / 100).toLocaleString('en-IN')}` : 'due'} />
-          ))}
+      <div className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:grid-cols-[auto_1fr] sm:items-center sm:gap-8 sm:p-6">
+        <div className="flex items-center gap-5">
+          <CollectedRing received={db.receivedThisFy + db.tdsThisFy} billed={db.billedThisFy} />
+          <div className="sm:hidden">
+            <div className="text-sm text-muted-foreground">Received this year</div>
+            <div className="num text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</div>
+            <div className="text-xs text-muted-foreground">of {formatINR(db.billedThisFy, { decimals: false })} billed</div>
+          </div>
         </div>
-      )}
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+          <div className="hidden sm:block">
+            <dt className="text-sm text-muted-foreground">Received</dt>
+            <dd className="num mt-1 text-2xl font-semibold tracking-tight">{formatINR(db.receivedThisFy, { decimals: false })}</dd>
+            <dd className="mt-1 text-xs text-muted-foreground">of {formatINR(db.billedThisFy, { decimals: false })} billed{db.tdsThisFy ? `, plus ${formatINR(db.tdsThisFy, { decimals: false })} TDS` : ''}</dd>
+          </div>
+          <a href="#/bills?show=unpaid" className="flex items-center justify-between rounded-lg sm:block">
+            <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Hourglass className="size-4 sm:hidden" />Still to receive</dt>
+            <dd className="num text-lg font-semibold text-brand-ink sm:mt-1 sm:text-2xl">{formatINR(db.totalOutstanding, { decimals: false })}</dd>
+          </a>
+          <a href="#/reports" className="flex items-center justify-between rounded-lg sm:block">
+            <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Landmark className="size-4 sm:hidden" />GST billed</dt>
+            <dd className="num text-lg font-semibold sm:mt-1 sm:text-2xl">{formatINR(db.gstThisFy, { decimals: false })}</dd>
+          </a>
+        </dl>
+      </div>
+
+      <Section title="Waiting for payment" action={db.unpaid.length > 8 && <Btn kind="ghost" size="sm" to="/bills?show=unpaid">See all</Btn>}>
+        {db.unpaid.length === 0 && db.openProformas.length === 0 ? (
+          <Empty icon={PartyPopper} title="Nothing pending">Every bill has been paid.</Empty>
+        ) : (
+          <List>
+            {db.openProformas.map((i) => (
+              <Row key={i.id} to={`/invoices/${i.id}`} icon={ReceiptText} title={byId(data.clients, i.clientId)?.name || '—'}
+                sub={`Proforma ${i.number}, ${formatDate(i.date)}`} right={<Amount value={i.totals.total} />} rightSub={<Badge variant="secondary">Proforma</Badge>} />
+            ))}
+            {db.unpaid.slice(0, 8).map(({ invoice: i, balance }) => (
+              <Row key={i.id} to={`/invoices/${i.id}`} icon={ReceiptText} title={byId(data.clients, i.clientId)?.name || i.clientName || '—'}
+                sub={`${i.number}, ${formatDate(i.date)}`} right={<Amount value={balance} className="font-medium text-brand-ink" />}
+                rightSub={balance < i.totals.total ? `of ${formatINR(i.totals.total, { decimals: false })}` : 'due'} />
+            ))}
+          </List>
+        )}
+      </Section>
 
       {db.outstanding.length > 0 && (
-        <>
-          <h3>Who owes what</h3>
-          <div className="list">
+        <Section title="Who owes what">
+          <List>
             {db.outstanding.map((r) => (
-              <Row key={r.client.id} to={`/clients/${r.client.id}`} title={r.client.name} right={<Amount value={r.due} className="due" />} />
+              <Row key={r.client.id} to={`/clients/${r.client.id}`} title={r.client.name} right={<Amount value={r.due} className="font-medium text-brand-ink" />} chevron />
             ))}
-          </div>
-        </>
+          </List>
+        </Section>
       )}
       {pay && <PaymentForm onClose={() => setPay(false)} />}
     </Page>

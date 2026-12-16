@@ -60,14 +60,18 @@ The link can be public. The data is still private:
    - **Variables** tab → *New repository variable* → `GOOGLE_CLIENT_ID` = the Client ID from step 1.
    - **Secrets** tab → *New repository secret* → `ALLOWED_EMAILS` = `you@gmail.com` (comma-separate several).
 3. Push to `main` (or **Actions → Deploy to GitHub Pages → Run workflow**). After about a minute the site is at
-   `https://<your-github-username>.github.io/<repository-name>/`.
+   `https://<your-github-username>.github.io/<repository-name>/`. For this repository that is
+   **https://jangid-vaibhav.github.io/eleventhstudio/**.
 
 > On a free GitHub plan, Pages works only for a **public** repository. That is fine because the repository contains only code. All data stays in Google Drive.
 
 ### 3. First use
 
 1. Open the site → **Sign in with Google** → allow access.
-2. **Settings**: address, GSTIN (the state fills in by itself), PAN, *GST registered from* date, bank details. Upload the logo, stamp and signature: photograph them on white paper and the white background is removed automatically.
+2. **Settings**: address, GSTIN (the state fills in by itself), PAN, *GST registered from* date, bank details and UPI ID (bills then carry a *Scan to pay* QR code for the amount due).
+   Upload the stamp and signature: photograph them on white paper and the background is removed automatically. If marks remain, pick **Strong**.
+   The 11 Studio logo is already built in; upload another only to replace it.
+   > Never add the stamp or signature to this repository. They are uploaded in Settings and kept only in your Drive.
 3. Add clients → make your first bill.
 
 ---
@@ -77,6 +81,8 @@ The link can be public. The data is still private:
 - **New bill → Proforma**: send it to the client. When the money arrives, open it and tap **Payment received**. It becomes a tax invoice with the next number, dated on the payment day, and the payment is recorded.
 - **Tax invoice / Non-GST bill**: made directly when needed. Use non-GST only for dates before GST registration.
 - **Payment received**: from Home or any client. If the client kept back TDS, enter it. TDS counts as paid.
+- **On a bill**: Download PDF, **Share** (WhatsApp, mail… from your phone's share sheet), and in the ••• menu: edit, **make a copy** (for the next stage of the same project), send a **WhatsApp reminder** with your bank and UPI details, cancel or delete.
+- **Projects**: set the total fee to see received vs still due; tap **Mark completed** when handed over.
 - **Reports**: GST files (GSTR-1 style CSVs) for the CA, income summary per financial year, client statements as PDF.
 - **Search** (top bar): clients, bills, amounts, GSTINs, and words *inside* old records.
 
@@ -123,8 +129,11 @@ npm run build
 index.html, public/            Page shell, app manifest
 src/
   main.jsx, App.jsx            Start-up, routes, navigation, lock
-  styles.css                   The whole look (minimal, mobile first)
-  components/ui.jsx            Buttons, fields, money input, lists, dialogs
+  styles.css                   Tailwind v4 theme: colours from the logo (graphite #36383C, marigold #F7941D)
+  components/ui/               shadcn/ui-style building blocks (Radix UI + Tailwind): button, input,
+                               card, badge, dialog (bottom sheet on phones), tabs, dropdown menu
+  components/ui.jsx            The app's kit built on them: Page, fields, money input, lists, sheets
+                               Icons: lucide-react. Toasts: sonner. Font: Instrument Sans.
   pages/                       One file per screen (Home, Bills, BillEdit, BillView, Clients,
                                ClientView, ProjectView, Payments, Reports, Import, Records,
                                RecordView, Settings, Search, Lock)
@@ -142,7 +151,7 @@ src/
     store.jsx                  Local storage + Google Drive sync + upload queue
     drive.js                   Google sign-in and Drive calls
     lock.js                    Email allow-list and PIN
-    images.js                  Removes white background from stamp/signature
+    images.js                  Removes the paper background from stamp/signature (colour to alpha)
 tests/                         Automated tests with sample data
 ```
 

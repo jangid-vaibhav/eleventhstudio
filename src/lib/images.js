@@ -1,6 +1,7 @@
-// Makes the white background of a scanned stamp/signature/logo transparent, trims empty edges,
-// and shrinks it so the data file stays small.
-export async function cleanImage(file, { maxSize = 600, threshold = 225, soft = 30, removeWhite = true } = {}) {
+// Makes the paper background of a scanned stamp / signature / logo transparent.
+// "Colour to alpha" against white: ink keeps its real colour with smooth edges,
+// and faint marks (paper texture, light smudges) below `strength` are removed.
+export async function cleanImage(file, { maxSize = 700, strength = 0.18, removeWhite = true } = {}) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));
@@ -12,17 +13,43 @@ export async function cleanImage(file, { maxSize = 600, threshold = 225, soft = 
   ctx.drawImage(bitmap, 0, 0, w, h);
   const img = ctx.getImageData(0, 0, w, h);
   const px = img.data;
+
+  // Paper colour = the brightest common colour (scans are rarely pure white)
+  let pr = 255, pg = 255, pb = 255;
+  if (removeWhite) {
+    const lum = [];
+    for (let i = 0; i < px.length; i += 4 * 7) lum.push([px[i] + px[i + 1] + px[i + 2], i]);
+    lum.sort((a, b) => b[0] - a[0]);
+    const top = lum.slice(0, Math.max(1, Math.floor(lum.length * 0.2)));
+    pr = pg = pb = 0;
+    for (const [, i] of top) { pr += px[i]; pg += px[i + 1]; pb += px[i + 2]; }
+    pr /= top.length; pg /= top.length; pb /= top.length;
+  }
+
   let minX = w, minY = h, maxX = -1, maxY = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       if (removeWhite) {
-        // "How white" = the darkest channel. Near-white -> transparent, with a soft edge.
-        const light = Math.min(px[i], px[i + 1], px[i + 2]);
-        if (light >= threshold) px[i + 3] = 0;
-        else if (light > threshold - soft) px[i + 3] = Math.round(px[i + 3] * (threshold - light) / soft);
+        const a = Math.max(
+          (pr - px[i]) / Math.max(pr, 1),
+          (pg - px[i + 1]) / Math.max(pg, 1),
+          (pb - px[i + 2]) / Math.max(pb, 1),
+          0,
+        );
+        // drop faint marks, then stretch the rest back to full strength
+        let alpha = (a - strength) / (1 - strength);
+        alpha = Math.max(0, Math.min(1, alpha * 1.35));
+        if (alpha > 0) {
+          // un-blend the paper colour so edges don't keep a white halo
+          const inv = 1 - alpha;
+          px[i] = Math.max(0, Math.min(255, (px[i] - inv * pr) / alpha));
+          px[i + 1] = Math.max(0, Math.min(255, (px[i + 1] - inv * pg) / alpha));
+          px[i + 2] = Math.max(0, Math.min(255, (px[i + 2] - inv * pb) / alpha));
+        }
+        px[i + 3] = Math.round(alpha * 255);
       }
-      if (px[i + 3] > 20) {
+      if (px[i + 3] > 24) {
         if (x < minX) minX = x;
         if (y < minY) minY = y;
         if (x > maxX) maxX = x;

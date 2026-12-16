@@ -2,7 +2,7 @@
 import { formatINR, amountInWords } from './money.js';
 import { stateName } from './gst.js';
 import { formatDate } from './fy.js';
-import { byId } from './model.js';
+import { byId, paidOnInvoice } from './model.js';
 
 const INK = '#1f2328';
 const MUTED = '#5c6370';
@@ -152,8 +152,14 @@ export function invoiceDoc(inv, data) {
     ['Bank', [bank.bankName, bank.branch].filter(Boolean).join(', ')], ['UPI', bank.upi],
   ].filter(([, v]) => v);
 
+  // UPI QR for the amount still due, so the client can scan and pay
+  const due = inv.cancelled || inv.convertedTo ? 0 : Math.max(0, (t?.total || 0) - paidOnInvoice(data, inv.id));
+  const upiQr = bank.upi && b.showUpiQr !== false && due > 0
+    ? `upi://pay?pa=${encodeURIComponent(bank.upi)}&pn=${encodeURIComponent(bank.accountName || b.name || '')}&am=${(due / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`${inv.number}`)}`
+    : '';
+
   const signImages = [];
-  if (b.stamp) signImages.push({ image: b.stamp, fit: [80, 80] });
+  if (b.stamp) signImages.push({ image: b.stamp, fit: [150, 75] });
   if (b.signature) signImages.push({ image: b.signature, fit: [120, 60], margin: [b.stamp ? -30 : 0, 20, 0, 0] });
 
   const footer = {
@@ -166,6 +172,10 @@ export function invoiceDoc(inv, data) {
         b.terms ? { text: 'Terms', style: 'label', margin: [0, 10, 0, 2] } : '',
         b.terms ? { text: b.terms, color: MUTED, fontSize: 8.5 } : '',
       ] },
+      upiQr ? { width: 100, stack: [
+        { qr: upiQr, fit: 84, alignment: 'center', eccLevel: 'M' },
+        { text: 'Scan to pay with UPI', alignment: 'center', color: MUTED, fontSize: 7.5, margin: [0, 3, 0, 0] },
+      ] } : { width: 0, text: '' },
       { width: 190, stack: [
         { text: `For ${b.name || ''}`, alignment: 'center', bold: true },
         signImages.length

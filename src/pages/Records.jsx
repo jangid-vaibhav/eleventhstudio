@@ -3,7 +3,9 @@ import { useStore } from '../lib/store.jsx';
 import { live, byId, RECORD_KINDS, newId } from '../lib/model.js';
 import { textOf } from '../lib/extract.js';
 import { buildIndex, search, snippet } from '../lib/search.js';
-import { Page, Btn, Row, Empty, Sheet, Text, Select, Area, DropZone, toast } from '../components/ui.jsx';
+import { Plus, Archive, Search, LoaderCircle, FileText, X } from 'lucide-react';
+import { Page, Btn, Row, List, Empty, Sheet, Text, Select, Area, DropZone, Grid, CheckRow, toast } from '../components/ui.jsx';
+import { Input } from '../components/ui/input.jsx';
 
 const guessYear = (s) => (String(s).match(/\b(20[0-3]\d|19[89]\d)\b/) || [])[1] || '';
 
@@ -62,30 +64,34 @@ export function RecordForm({ record, onClose }) {
   }
 
   return (
-    <Sheet title={record ? 'Edit record' : 'Add old records'} onClose={onClose} footer={<>
+    <Sheet title={record ? 'Edit record' : 'Add old records'} description={record ? undefined : 'Files are read on this device so you can search their text later.'} onClose={onClose} footer={<>
       <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
-      <Btn kind="primary" onClick={submit} disabled={!!busy}>{busy ? 'Working…' : 'Save'}</Btn>
+      <Btn kind="primary" onClick={submit} disabled={!!busy}>{busy ? 'Reading files…' : 'Save'}</Btn>
     </>}>
-      <DropZone onFiles={(l) => setFiles((x) => [...x, ...l])}>
-        <strong>{files.length ? `${files.length} file${files.length > 1 ? 's' : ''} chosen – add more?` : 'Drop files here, or tap to choose'}</strong>
-        PDF, photos, Excel, Word, text
-      </DropZone>
-      {files.length > 0 && <p className="small muted">{files.map((x) => x.name).join(', ')}</p>}
-      {files.length > 1 && !record && (
-        <label className="check"><input type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} /> Save each file as its own record</label>
+      <DropZone onFiles={(l) => setFiles((x) => [...x, ...l])} title={files.length ? 'Add more files' : 'Drop files here, or tap to choose'} hint="PDF, photos, Excel, Word or text" />
+      {files.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {files.map((x, i) => (
+            <li key={i} className="flex items-center gap-2 rounded-md bg-muted/60 py-1.5 pl-3 pr-1 text-sm">
+              <FileText className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{x.name}</span>
+              <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))} className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-background"><X className="size-4" /></button>
+            </li>
+          ))}
+        </ul>
       )}
-      {busy && <p className="notice" role="status">{busy}</p>}
-      {!(files.length > 1 && separate && !record) && <Text label="Title" value={f.title} onChange={set('title')} placeholder="e.g. Mehta Residence – handover" />}
-      <div className="grid2">
-        <Select label="What is it?" value={f.kind} onChange={set('kind')} options={RECORD_KINDS} />
-        <Text label="Year" value={f.year} onChange={set('year')} inputMode="numeric" placeholder="Found automatically" />
+      {files.length > 1 && !record && <CheckRow checked={separate} onChange={setSeparate}>Save each file as its own record</CheckRow>}
+      {busy && <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" />{busy}</p>}
+      <div className="mt-4">
+        {!(files.length > 1 && separate && !record) && <Text label="Title" value={f.title} onChange={set('title')} placeholder="e.g. Mehta Residence handover" />}
+        <Grid>
+          <Select label="What is it?" value={f.kind} onChange={set('kind')} options={RECORD_KINDS} />
+          <Text label="Year" value={f.year} onChange={set('year')} inputMode="numeric" placeholder="Found automatically" />
+          <Select label="Client" value={f.clientId} onChange={(v) => setF((x) => ({ ...x, clientId: v, projectId: '' }))} placeholder="Optional" options={clients.map((c) => [c.id, c.name])} />
+          <Select label="Project" value={f.projectId} onChange={set('projectId')} placeholder="Optional" options={projects.map((p) => [p.id, p.name])} disabled={!f.clientId} />
+        </Grid>
+        <Text label="Tags" hint="Separate with commas, e.g. bungalow, Pune, completed" value={f.tags} onChange={set('tags')} />
+        <Area label="Notes" rows={4} value={f.notes} onChange={set('notes')} placeholder="Type or paste anything: old ledger entries, what was agreed, completion details" />
       </div>
-      <div className="grid2">
-        <Select label="Client (optional)" value={f.clientId} onChange={(v) => setF((x) => ({ ...x, clientId: v, projectId: '' }))} placeholder="—" options={clients.map((c) => [c.id, c.name])} />
-        <Select label="Project (optional)" value={f.projectId} onChange={set('projectId')} placeholder="—" options={projects.map((p) => [p.id, p.name])} />
-      </div>
-      <Text label="Tags" hint="Comma separated, e.g. bungalow, Pune, completed" value={f.tags} onChange={set('tags')} />
-      <Area label="Notes" rows={4} value={f.notes} onChange={set('notes')} placeholder="Type or paste anything – old ledger entries, what was agreed, completion details…" />
     </Sheet>
   );
 }
@@ -100,22 +106,31 @@ export default function Records() {
   const found = q ? search(index, q, { limit: 200 }).map((r) => ({ rec: byId(data.records, r.id), r })).filter((x) => x.rec && (!kind || x.rec.kind === kind)) : null;
 
   return (
-    <Page title="Old records" actions={<Btn kind="primary" onClick={() => setAdding(true)}>+ Add</Btn>}>
-      <p className="muted">Your old invoice books, project completion papers, agreements and notes – all in one searchable place.</p>
-      <div className="grid2">
-        <input type="search" placeholder="Search inside records" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search records" style={{ marginBottom: '1rem' }} />
-        <Select label="" value={kind} onChange={setKind} placeholder="All kinds" options={RECORD_KINDS} />
-      </div>
+    <Page title="Old records" description="Old invoice books, project completion papers, agreements and notes, all searchable."
+      actions={<Btn kind="primary" icon={Plus} onClick={() => setAdding(true)}>Add records</Btn>}>
+      {all.length > 0 || q ? (
+        <div className="mb-4 grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_240px] [&>*]:min-w-0">
+          <label className="relative mb-4 block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" placeholder="Search inside records" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search records" className="pl-9" />
+          </label>
+          <Select value={kind} onChange={setKind} placeholder="All kinds" options={RECORD_KINDS} aria-label="Kind of record" />
+        </div>
+      ) : null}
       {all.length === 0 && !q ? (
-        <Empty action={<Btn kind="primary" onClick={() => setAdding(true)}>Add old records</Btn>}>Nothing here yet. Drop in your old files – PDFs, photos, Excel sheets or notes.</Empty>
+        <Empty icon={Archive} title="Nothing here yet" action={<Btn kind="primary" icon={Plus} onClick={() => setAdding(true)}>Add old records</Btn>}>
+          Drop in a whole folder of old files. PDFs, photos, Excel sheets and Word files are read so you can search them.
+        </Empty>
       ) : found ? (
-        found.length === 0 ? <Empty>Nothing found for “{q}”.</Empty> : (
-          <div className="list">{found.map(({ rec, r }) => <Row key={rec.id} to={`/records/${rec.id}`} title={rec.title} sub={<span className="result-snip">{r.subtitle}<br />{snippet(r.text, q)}</span>} />)}</div>
+        found.length === 0 ? <Empty icon={Search} title={`Nothing found for "${q}"`}>Try fewer words.</Empty> : (
+          <List>{found.map(({ rec, r }) => <Row key={rec.id} to={`/records/${rec.id}`} icon={Archive} title={rec.title} sub={snippet(r.text, q, 110)} right={rec.year ? <span className="text-sm text-muted-foreground">{rec.year}</span> : null} />)}</List>
         )
       ) : (
-        <div className="list">
-          {all.map((r) => <Row key={r.id} to={`/records/${r.id}`} title={r.title} sub={[r.kind, r.year, r.clientName, `${(r.files || []).length} file${(r.files || []).length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} />)}
-        </div>
+        <List>
+          {all.map((r) => <Row key={r.id} to={`/records/${r.id}`} icon={Archive} title={r.title}
+            sub={[r.kind, r.clientName, `${(r.files || []).length} file${(r.files || []).length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}
+            right={r.year ? <span className="text-sm text-muted-foreground">{r.year}</span> : null} />)}
+        </List>
       )}
       {adding && <RecordForm onClose={() => setAdding(false)} />}
     </Page>

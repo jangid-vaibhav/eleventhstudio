@@ -1,7 +1,12 @@
-import { useState } from 'react';
-import { HashRouter, NavLink, Route, Routes, useNavigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { HashRouter, NavLink, Route, Routes, useNavigate, Link, useLocation } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import {
+  House, ReceiptText, Users, IndianRupee, Archive, ChartColumn, FileUp, Settings as SettingsIcon,
+  Search as SearchIcon, Ellipsis, Cloud, CloudOff, RefreshCw, CloudAlert,
+} from 'lucide-react';
 import { StoreProvider, useStore } from './lib/store.jsx';
-import { Toaster } from './components/ui.jsx';
+import { cn } from './lib/utils.js';
 import LockScreen from './pages/Lock.jsx';
 import { isUnlocked } from './lib/lock.js';
 import Home from './pages/Home.jsx';
@@ -20,70 +25,120 @@ import Settings from './pages/Settings.jsx';
 import Search from './pages/Search.jsx';
 import More from './pages/More.jsx';
 
-const NAV = [
-  ['/', 'Home', '⌂'],
-  ['/bills', 'Bills', '▤'],
-  ['/clients', 'Clients', '◉'],
-  ['/payments', 'Payments', '₹'],
-  ['/records', 'Old records', '❑'],
-  ['/reports', 'Reports', '◔'],
-  ['/import', 'Import old bills', '⇪'],
-  ['/settings', 'Settings', '⚙'],
+export const NAV = [
+  ['/', 'Home', House],
+  ['/bills', 'Bills', ReceiptText],
+  ['/clients', 'Clients', Users],
+  ['/payments', 'Payments', IndianRupee],
+  ['/records', 'Old records', Archive],
+  ['/reports', 'Reports', ChartColumn],
+  ['/import', 'Import old bills', FileUp],
+  ['/settings', 'Settings', SettingsIcon],
 ];
-const MOBILE_NAV = [['/', 'Home', '⌂'], ['/bills', 'Bills', '▤'], ['/clients', 'Clients', '◉'], ['/records', 'Records', '❑'], ['/more', 'More', '⋯']];
+const MOBILE_NAV = [['/', 'Home', House], ['/bills', 'Bills', ReceiptText], ['/clients', 'Clients', Users], ['/records', 'Records', Archive], ['/more', 'More', Ellipsis]];
 
-function SyncDot() {
+function Logo({ className }) {
+  return <img src="logo.png" alt="" className={cn('size-8 shrink-0', className)} width="32" height="32" />;
+}
+
+function SyncStatus({ compact = false }) {
   const { sync } = useStore();
-  const nav = useNavigate();
-  const label = sync.signedIn ? (sync.message || 'Connected to Google Drive') : 'Not connected to Google Drive – data is only on this device';
-  return <button type="button" className={`sync ${sync.signedIn ? sync.state : ''}`} title={label} aria-label={label} onClick={() => nav('/settings#drive')} />;
+  let Icon = CloudOff, label = 'Not connected to Google Drive', tone = 'text-muted-foreground';
+  if (sync.signedIn) {
+    if (sync.state === 'syncing') { Icon = RefreshCw; label = 'Saving to Google Drive…'; }
+    else if (sync.state === 'error') { Icon = CloudAlert; label = sync.message; tone = 'text-destructive'; }
+    else { Icon = Cloud; label = sync.email ? `Saved to Drive · ${sync.email}` : 'Saved to Google Drive'; tone = 'text-paid'; }
+  } else if (sync.state === 'auth') { Icon = CloudAlert; label = 'Google sign-in expired – reconnect'; tone = 'text-brand-ink'; }
+  return (
+    <Link to="/settings#drive" title={label} aria-label={label}
+      className={cn('flex min-w-0 items-center gap-2 rounded-md text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60', compact ? 'size-10 justify-center' : 'px-2 py-2')}>
+      <Icon className={cn('size-4 shrink-0', tone, sync.state === 'syncing' && 'animate-spin')} />
+      {!compact && <span className="truncate text-muted-foreground">{label}</span>}
+    </Link>
+  );
 }
 
 function Shell() {
   const [q, setQ] = useState('');
   const nav = useNavigate();
-  const { sync } = useStore();
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const doSearch = (e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q)}`); };
   return (
-    <div className="shell">
-      <aside className="side">
-        <Link to="/" className="brand">11 Studio <span>Billing</span></Link>
-        {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="nav">{label}</NavLink>)}
-        <div className="side-foot">{sync.signedIn ? `Drive: ${sync.email || 'connected'}` : 'Drive not connected'}</div>
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-background lg:flex">
+        <Link to="/" className="flex items-center gap-3 px-5 pb-6 pt-6">
+          <Logo className="size-9" />
+          <span className="leading-tight"><span className="block font-semibold tracking-tight">11 Studio</span><span className="block text-xs text-muted-foreground">Billing</span></span>
+        </Link>
+        <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label="Main">
+          {NAV.map(([to, label, Icon]) => (
+            <NavLink key={to} to={to} end={to === '/'}
+              className={({ isActive }) => cn('relative flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                isActive ? 'bg-muted font-medium text-foreground before:absolute before:-left-3 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r before:bg-brand' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>
+              <Icon className="size-[18px]" />{label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="border-t p-3"><SyncStatus /></div>
       </aside>
-      <div className="content">
-        <div className="topbar">
-          <Link to="/" className="brand">11 Studio <span>Billing</span></Link>
-          <form className="topsearch" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q)}`); }}>
-            <input type="search" placeholder="Search clients, bills, old records…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+
+      <div className="flex min-w-0 flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 lg:px-10">
+          <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label="11 Studio Billing – home">
+            <Logo />
+            <span className="font-semibold tracking-tight">11 Studio</span>
+          </Link>
+          <form onSubmit={doSearch} role="search" className="ml-auto hidden w-full max-w-md sm:block">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clients, bills, old records"
+                aria-label="Search" className="h-9 w-full rounded-md border border-input bg-muted/50 pl-9 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/30" />
+            </div>
           </form>
-          <SyncDot />
+          <Link to="/search" aria-label="Search" className="ml-auto flex size-10 items-center justify-center rounded-md hover:bg-accent sm:hidden"><SearchIcon className="size-5" /></Link>
+          <div className="lg:hidden"><SyncStatus compact /></div>
+        </header>
+
+        <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/bills" element={<Bills />} />
+            <Route path="/bills/new" element={<BillEdit key={'new' + pathname} />} />
+            <Route path="/invoices/:id" element={<BillView />} />
+            <Route path="/invoices/:id/edit" element={<BillEdit />} />
+            <Route path="/clients" element={<Clients />} />
+            <Route path="/clients/:id" element={<ClientView />} />
+            <Route path="/projects/:id" element={<ProjectView />} />
+            <Route path="/payments" element={<Payments />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/import" element={<Import />} />
+            <Route path="/records" element={<Records />} />
+            <Route path="/records/:id" element={<RecordView />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/more" element={<More nav={NAV} />} />
+            <Route path="*" element={<Home />} />
+          </Routes>
         </div>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/bills" element={<Bills />} />
-          <Route path="/bills/new" element={<BillEdit />} />
-          <Route path="/invoices/:id" element={<BillView />} />
-          <Route path="/invoices/:id/edit" element={<BillEdit />} />
-          <Route path="/clients" element={<Clients />} />
-          <Route path="/clients/:id" element={<ClientView />} />
-          <Route path="/projects/:id" element={<ProjectView />} />
-          <Route path="/payments" element={<Payments />} />
-          <Route path="/reports" element={<Reports />} />
-          <Route path="/import" element={<Import />} />
-          <Route path="/records" element={<Records />} />
-          <Route path="/records/:id" element={<RecordView />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/search" element={<Search />} />
-          <Route path="/more" element={<More nav={NAV} />} />
-          <Route path="*" element={<Home />} />
-        </Routes>
       </div>
-      <nav className="bottomnav" aria-label="Main">
-        {MOBILE_NAV.map(([to, label, ico]) => (
-          <NavLink key={to} to={to} end={to === '/'}><span className="ico" aria-hidden="true">{ico}</span>{label}</NavLink>
+
+      {/* Phone tab bar – fixed to the very bottom edge, nothing below it */}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {MOBILE_NAV.map(([to, label, Icon]) => (
+          <NavLink key={to} to={to} end={to === '/'}
+            className={({ isActive }) => cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60',
+              isActive ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+            {({ isActive }) => (<>
+              <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-brand-soft text-brand-ink')}><Icon className="size-5" /></span>
+              {label}
+            </>)}
+          </NavLink>
         ))}
       </nav>
-      <Toaster />
+      <Toaster position="top-center" richColors closeButton toastOptions={{ className: 'font-sans' }} />
     </div>
   );
 }

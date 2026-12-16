@@ -7,7 +7,8 @@ import { pdfPages, ocr, sheetRows, fileKind } from '../lib/extract.js';
 import { stateFromGstin, normaliseGstin } from '../lib/gst.js';
 import { formatINR } from '../lib/money.js';
 import { fyStartYear } from '../lib/fy.js';
-import { Page, Btn, DropZone, Text, Money, Select, Area, toast } from '../components/ui.jsx';
+import { CheckCheck, Plus, RotateCcw, Trash2, TriangleAlert, Equal, FileSearch, ClipboardPaste, LoaderCircle } from 'lucide-react';
+import { Page, Btn, DropZone, Text, Money, Select, Area, Notice, Card, CardContent, toast } from '../components/ui.jsx';
 
 export default function Import() {
   const { data, saveMany, keepFile } = useStore();
@@ -151,71 +152,79 @@ export default function Import() {
   const included = drafts.filter((d) => d.include);
 
   return (
-    <Page title="Import old bills">
+    <Page title="Import old bills" description="PDFs, photos, or an Excel/CSV list. You check every row before anything is saved, and the original invoice numbers are kept.">
       {done && (
-        <div className="notice">
-          <span>Saved {done.bills} bill{done.bills === 1 ? '' : 's'}{done.clients ? `, ${done.clients} new client${done.clients === 1 ? '' : 's'}` : ''}{done.payments ? `, ${done.payments} payment${done.payments === 1 ? '' : 's'}` : ''}. Originals are kept under Old records.</span>
-          <Btn to="/bills">See bills</Btn>
-        </div>
+        <Notice action={<Btn size="sm" to="/bills">See bills</Btn>}>
+          Saved {done.bills} bill{done.bills === 1 ? '' : 's'}{done.clients ? `, ${done.clients} new client${done.clients === 1 ? '' : 's'}` : ''}{done.payments ? ` and ${done.payments} payment${done.payments === 1 ? '' : 's'}` : ''}. The original files are under Old records.
+        </Notice>
       )}
-      <p className="muted">Upload old invoices – PDFs, photos, or an Excel/CSV list. You check every row before anything is saved. Original invoice numbers are kept.</p>
-      <DropZone onFiles={readFiles} accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.csv,image/*,application/pdf">
-        <strong>Drop files here, or tap to choose</strong>
-        PDF · photo · Excel (.xlsx) · CSV
-      </DropZone>
-      {busy && <p className="notice" role="status">{busy}</p>}
-      <details style={{ margin: '1rem 0' }}>
-        <summary className="muted">Or paste the text of a bill</summary>
-        <Area label="" rows={5} value={pasted} onChange={setPasted} placeholder="Paste invoice text here" />
-        <Btn onClick={fromPaste}>Read this text</Btn>
+      <DropZone onFiles={readFiles} accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.csv,image/*,application/pdf" hint="PDF, photo, Excel (.xlsx) or CSV" />
+      {busy && <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" />{busy}</p>}
+      <details className="group mt-4">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ClipboardPaste className="size-4" />Or paste the text of a bill</summary>
+        <div className="mt-3">
+          <Area rows={5} value={pasted} onChange={setPasted} placeholder="Paste invoice text here" />
+          <Btn kind="secondary" icon={FileSearch} onClick={fromPaste}>Read this text</Btn>
+        </div>
       </details>
 
       {drafts.length > 0 && (
         <>
-          <h3>Check each bill ({included.length} of {drafts.length} ticked)</h3>
+          <div className="mb-3 mt-8 flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Check each bill</h2>
+            <span className="text-sm text-muted-foreground">{included.length} of {drafts.length} ticked</span>
+          </div>
           <datalist id="client-names">{clientNames.map((n) => <option key={n} value={n} />)}</datalist>
-          {drafts.map((d) => (
-            <div key={d.key} className={`review ${d.include ? '' : 'off'}`}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
-                <label className="check"><input type="checkbox" checked={d.include} onChange={(e) => update(d.key, { include: e.target.checked })} /> <strong>{d.number || 'No number'} · {formatINR(d.total)}</strong></label>
-                <span className="small muted">{d.source >= 0 ? files[d.source]?.file.name : 'Pasted text'}</span>
-              </div>
-              {d.dup && <div className="warns">This invoice number is already saved – left unticked so it isn't added twice.</div>}
-              {d.warnings.length > 0 && <div className="warns">⚠ {d.warnings.join(' · ')}</div>}
-              <div className="grid3">
-                <Select label="Type" value={d.billType} onChange={(v) => update(d.key, { billType: v })} options={[['tax', 'Tax invoice'], ['nongst', 'Non-GST bill']]} />
-                <Text label="Invoice number" value={d.number} onChange={(v) => update(d.key, { number: v })} />
-                <Text label="Date" type="date" value={d.date} onChange={(v) => update(d.key, { date: v })} hint={d.date ? `FY ${fyStartYear(d.date)}-${String((fyStartYear(d.date) + 1) % 100).padStart(2, '0')}` : ''} />
-              </div>
-              <div className="grid3">
-                <Text label="Client" value={d.clientName} onChange={(v) => update(d.key, { clientName: v })} list="client-names" />
-                <Text label="Client GSTIN" value={d.clientGstin} onChange={(v) => update(d.key, { clientGstin: v.toUpperCase() })} />
-                <Text label="Project (optional)" value={d.projectName} onChange={(v) => update(d.key, { projectName: v })} />
-              </div>
-              <div className="grid3">
-                <Money label="Amount before GST" value={d.taxable} onChange={(v) => update(d.key, { taxable: v })} />
-                {d.billType === 'tax' && <Money label="CGST" value={d.cgst} onChange={(v) => update(d.key, { cgst: v })} />}
-                {d.billType === 'tax' && <Money label="SGST" value={d.sgst} onChange={(v) => update(d.key, { sgst: v })} />}
-                {d.billType === 'tax' && <Money label="IGST" value={d.igst} onChange={(v) => update(d.key, { igst: v })} />}
-                <Money label="Total" value={d.total} onChange={(v) => update(d.key, { total: v })} />
-                <Money label="Already received" hint="Leave 0 if not paid" value={d.received} onChange={(v) => update(d.key, { received: v })} />
-              </div>
-              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <Btn kind="ghost" onClick={() => update(d.key, { received: d.total })}>Mark fully paid</Btn>
-                <Btn kind="ghost" onClick={() => update(d.key, { total: d.taxable + d.cgst + d.sgst + d.igst })}>Total = amount + GST</Btn>
-                <Btn kind="ghost" className="btn-danger" onClick={() => setDrafts((ds) => ds.filter((x) => x.key !== d.key))}>Remove</Btn>
-              </div>
-              {d.text && <details><summary className="small muted">Text found in the file</summary><div className="pre">{d.text}</div></details>}
-            </div>
-          ))}
-          <div className="actions">
-            <Btn kind="primary" className="btn-big" onClick={saveAll} disabled={!!busy}>Save {included.length} bill{included.length === 1 ? '' : 's'}</Btn>
-            <Btn kind="ghost" onClick={() => setDrafts((ds) => [...ds, makeDraft({ source: -1 })])}>+ Add a row by hand</Btn>
-            <Btn kind="ghost" onClick={() => { setDrafts([]); setFiles([]); }}>Start over</Btn>
+          <div className="space-y-4">
+            {drafts.map((d) => (
+              <Card key={d.key} className={`gap-0 py-4 transition-opacity ${d.include ? '' : 'opacity-55'}`}>
+                <CardContent>
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                      <input type="checkbox" className="size-5 shrink-0 accent-[var(--primary)]" checked={d.include} onChange={(e) => update(d.key, { include: e.target.checked })} />
+                      <span className="min-w-0 truncate font-medium">{d.number || 'No number'} <span className="num text-muted-foreground">{formatINR(d.total)}</span></span>
+                    </label>
+                    <span className="shrink-0 truncate text-xs text-muted-foreground">{d.source >= 0 ? files[d.source]?.file.name : 'Pasted text'}</span>
+                  </div>
+                  {d.dup && <p className="mb-3 flex items-center gap-2 text-sm text-brand-ink"><TriangleAlert className="size-4 shrink-0" />This number is already saved, so it's left unticked to avoid a duplicate.</p>}
+                  {d.warnings.length > 0 && <p className="mb-3 flex items-start gap-2 text-sm text-brand-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{d.warnings.join('. ')}.</p>}
+                  <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3 [&>*]:min-w-0">
+                    <Select label="Type" value={d.billType} onChange={(v) => update(d.key, { billType: v })} options={[['tax', 'Tax invoice'], ['nongst', 'Non-GST bill']]} />
+                    <Text label="Invoice number" value={d.number} onChange={(v) => update(d.key, { number: v })} />
+                    <Text label="Date" type="date" value={d.date} onChange={(v) => update(d.key, { date: v })} hint={d.date ? `FY ${fyStartYear(d.date)}-${String((fyStartYear(d.date) + 1) % 100).padStart(2, '0')}` : ''} />
+                    <Text label="Client" value={d.clientName} onChange={(v) => update(d.key, { clientName: v })} list="client-names" />
+                    <Text label="Client GSTIN" value={d.clientGstin} onChange={(v) => update(d.key, { clientGstin: v.toUpperCase() })} />
+                    <Text label="Project" value={d.projectName} onChange={(v) => update(d.key, { projectName: v })} placeholder="Optional" />
+                    <Money label="Amount before GST" value={d.taxable} onChange={(v) => update(d.key, { taxable: v })} />
+                    {d.billType === 'tax' && <Money label="CGST" value={d.cgst} onChange={(v) => update(d.key, { cgst: v })} />}
+                    {d.billType === 'tax' && <Money label="SGST" value={d.sgst} onChange={(v) => update(d.key, { sgst: v })} />}
+                    {d.billType === 'tax' && <Money label="IGST" value={d.igst} onChange={(v) => update(d.key, { igst: v })} />}
+                    <Money label="Total" value={d.total} onChange={(v) => update(d.key, { total: v })} />
+                    <Money label="Already received" hint="Leave 0 if not paid" value={d.received} onChange={(v) => update(d.key, { received: v })} />
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <Btn kind="ghost" size="sm" icon={CheckCheck} onClick={() => update(d.key, { received: d.total })}>Mark fully paid</Btn>
+                    <Btn kind="ghost" size="sm" icon={Equal} onClick={() => update(d.key, { total: d.taxable + d.cgst + d.sgst + d.igst })}>Total = amount + GST</Btn>
+                    <Btn kind="danger" size="sm" icon={Trash2} onClick={() => setDrafts((ds) => ds.filter((x) => x.key !== d.key))}>Remove</Btn>
+                  </div>
+                  {d.text && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">Text found in the file</summary>
+                      <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-3 font-sans text-xs">{d.text}</pre>
+                    </details>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Btn kind="primary" big onClick={saveAll} disabled={!!busy}>Save {included.length} bill{included.length === 1 ? '' : 's'}</Btn>
+            <Btn kind="ghost" big icon={Plus} onClick={() => setDrafts((ds) => [...ds, makeDraft({ source: -1 })])}>Add a row by hand</Btn>
+            <Btn kind="ghost" big icon={RotateCcw} onClick={() => { setDrafts([]); setFiles([]); }}>Start over</Btn>
           </div>
         </>
       )}
-      <p className="small muted">Have project notes, handover papers or other old files? Put them in <Link to="/records">Old records</Link> – they become searchable.</p>
+      <p className="mt-8 text-sm text-muted-foreground">Have project notes, handover papers or other old files? Put them in <Link to="/records" className="underline underline-offset-4 hover:text-foreground">Old records</Link> so they become searchable.</p>
     </Page>
   );
 }
