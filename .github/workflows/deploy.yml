@@ -36,6 +36,8 @@ jobs:
             # emails may be separated by commas, semicolons, spaces or new lines; quotes and <> are ignored
             export VITE_ALLOWED_EMAIL_HASHES=$(node -e "const c=require('crypto');const l=process.env.ALLOWED_EMAILS.split(/[\\s,;]+/).map(e=>e.replace(/[<>\"']/g,'').trim().toLowerCase()).filter(e=>e.includes('@'));console.log(l.map(e=>c.createHash('sha256').update(e).digest('hex')).join(','))")
             echo "Allowed emails in the list: $(echo "$VITE_ALLOWED_EMAIL_HASHES" | tr ',' '\n' | grep -c .)"
+            # the same fingerprints are already public inside the built site; printed to check the list
+            echo "Fingerprints: $VITE_ALLOWED_EMAIL_HASHES"
           else
             echo "No ALLOWED_EMAILS secret: any Google account can sign in (each sees only its own Drive)"
           fi
