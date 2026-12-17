@@ -33,7 +33,11 @@ jobs:
           ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
         run: |
           if [ -n "$ALLOWED_EMAILS" ]; then
-            export VITE_ALLOWED_EMAIL_HASHES=$(node -e "const c=require('crypto');console.log(process.env.ALLOWED_EMAILS.split(',').map(e=>e.trim().toLowerCase()).filter(Boolean).map(e=>c.createHash('sha256').update(e).digest('hex')).join(','))")
+            # emails may be separated by commas, semicolons, spaces or new lines; quotes and <> are ignored
+            export VITE_ALLOWED_EMAIL_HASHES=$(node -e "const c=require('crypto');const l=process.env.ALLOWED_EMAILS.split(/[\\s,;]+/).map(e=>e.replace(/[<>\"']/g,'').trim().toLowerCase()).filter(e=>e.includes('@'));console.log(l.map(e=>c.createHash('sha256').update(e).digest('hex')).join(','))")
+            echo "Allowed emails in the list: $(echo "$VITE_ALLOWED_EMAIL_HASHES" | tr ',' '\n' | grep -c .)"
+          else
+            echo "No ALLOWED_EMAILS secret: any Google account can sign in (each sees only its own Drive)"
           fi
           npm run build
       - uses: actions/upload-pages-artifact@v3

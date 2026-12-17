@@ -1,6 +1,6 @@
 // Who may open the app.
 // ALLOWED: SHA-256 hashes of allowed Google emails, injected at build time by the GitHub workflow
-// from the repository variable ALLOWED_EMAILS. The emails themselves never appear in code or in the site.
+// from the repository secret ALLOWED_EMAILS. The emails themselves never appear in code or in the site.
 // If no list is set, any Google account may sign in – but each account only ever sees its OWN Drive data.
 
 export async function sha256(text) {
